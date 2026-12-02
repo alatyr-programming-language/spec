@@ -625,6 +625,6 @@ breaking a program, because every call either would give a meaning to is ill-for
   has a default.
 
 **Not settled here.** Readings that differ in an `out` or through a variadic, a callee with several
-allocator parameters (spec#175), the receiver call `recv.f(…)` (spec#176), and which parameter types
-are allocator parameters, and a callee with a comptime type-parameter, which a call may leave
-unwritten for inference (Comptime §3.3) (spec#177).
+allocator parameters (spec#175), the receiver call `recv.f(…)` (spec#176), and a callee with a
+comptime type-parameter, which a call may leave unwritten for inference (Comptime §3.3) (spec#201).
+Which parameter types are allocator parameters is MEM-15 (spec#177).

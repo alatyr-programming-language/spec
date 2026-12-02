@@ -33,7 +33,9 @@ and **deferred (additive) growth**.
   ill-formed, and `Vec(T)` and `String` are `@owning`, released by an explicit `free` (MEM-12; over an owning element `free`/`clear`/`truncate` trap unless drained, STD-11;
   `for x in v` borrows `v`, CF-11); the comparison relations borrow an
   owning operand (MEM-13; open: spec#126, #128); a static closure's capture slots are immutable, so a capture is
-  read-only in the closure body (MEM-14). Joint detailing is complete.
+  read-only in the closure body (MEM-14); an allocator parameter has the protocol `alloc` as its pointee
+  (`ptr(mut alloc)` or a generic `ptr(mut A)`, `A : alloc`), so a concrete `ptr(mut Arena)` is an ordinary,
+  never-elided parameter (MEM-15; open: spec#201). Joint detailing is complete.
 - `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-19 (TYP-16, the
   literal default, is under aspect 5)
   (`bitsN` core + interpretations u/i/f,

@@ -77,6 +77,22 @@ apply to the manifest file `package.al`, which lies outside `source_dir`, nor to
 manifest-less invocation, which is excluded from the scan. Rejected: a `-` → `_` mapping (one more
 implicit rule); a root-only module (a second kind of module). (spec#192.)
 
+**Normative — an allocator parameter has the protocol `alloc` as its pointee; a concrete
+`ptr(mut Arena)` is an ordinary parameter (Functions §5.5, §10 item 6; Memory §5.2.1, §5.4; Stdlib
+appendix §5.1; MEM-15, MEM-4, MEM-5, FN-16).** The text wrote an allocator parameter both as
+`ptr(mut alloc)` and as `(A : alloc, in a : ptr(mut A))` and never said whether a concrete
+`in ar : ptr(mut Arena)` is one, so `f()` inside `alloc::with(a)` for `f := fn(ar : ptr(mut Arena))`
+was filled from the ambient by one implementation and rejected by another. An allocator parameter is
+now exactly an `in` parameter of type `ptr(mut alloc)` or `ptr(mut A)` with `A : alloc` a comptime
+type-parameter of the function. One of a concrete type is ordinary: never elided, never the body's
+ambient, passed explicitly, as `get`'s `ptr(Arena)` already was. When a generic-spelled one is elided,
+the argument the elision supplies counts for Comptime §3.3 inference as if written, so `A` is the
+type of the allocator supplied. Rejected: any `ptr(mut T)` with `T : alloc` (it needs a rule for an
+ambient of another type, and its line against `ptr(Arena)` would rest on `mut` alone); `ptr(mut alloc)`
+only (it contradicts the generic spelling and drops elision for generic allocators). Where the
+positional arguments of a short call bind when the callee has a comptime type-parameter stays open
+(spec#201). (spec#177.)
+
 ## 1.12.0 — 2026-11-25
 
 **Normative — `fmt` breaks an overflowing binary-operator chain after each operator (Tooling §4.3.3;
