@@ -53,7 +53,7 @@ assert into a compile error) — there is no separate `comptime assert` keyword 
 nothing new where context already decides).
 
 The appendix also pins the **core protocols** as structural comptime predicates rather
-than language entities: `Truthy`, `Tryable`, `Optional`, `Iterator`, `Allocator`,
+than language entities: `Truthy`, `Tryable`, `Optional`, `Iterator`, `alloc`,
 `Eq`/`Ord`/`Hash`, and `Writer`. Two are load-bearing in their own right. **Numeric
 scalars are not `Truthy`** — a numeric condition must be an explicit comparison
 (`n != 0`), never a bare `if n` — keeping `bool` distinct from integers. And `Eq`/`Ord`/

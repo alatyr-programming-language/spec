@@ -115,7 +115,7 @@ optional, but `for` depends on the **shape**, not the name.) Iterator **adapters
 (`map` / `filter` / `fold` / `zip` / `enumerate` / …) compose on this protocol and are
 **additive** (FND-6) — v1 fixes the `next` / `iter` shape and `for`.
 
-#### 2.5 `Allocator` — `@alloc(value)` (§5)
+#### 2.5 `alloc` — `@alloc(value)` (§5)
 
 A type is an **allocator** if it provides the allocation shape of §5 and declares the
 **lifetime mechanism** it supplies (scoped/region/generational/manual; Memory §5.2),
@@ -1215,7 +1215,7 @@ networking surface (additive), though the v1 std surface is process / file / I/O
 A conforming implementation MUST:
 
 1. provide the **core protocols** of §2 (`Truthy`, `Tryable`, `Optional`, `Iterator`,
-   `Allocator`, `Eq`/`Ord`/`Hash`, `Writer`) as structural comptime predicates (Comptime
+   `alloc`, `Eq`/`Ord`/`Hash`, `Writer`) as structural comptime predicates (Comptime
    §6.2) — make `bool` truthy, `Option`/`Result` tryable, ranges/slices/arrays iterable,
    the std byte streams writers (§2.7), **derive `eq`/`lt`/`hash` structurally** over
    `typeinfo`, overridable per type, with a slice or `str` compared by content (§2.6's
