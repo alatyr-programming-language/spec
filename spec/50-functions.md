@@ -467,13 +467,38 @@ beforehand.
 
 #### 5.5 Allocator elision — the ambient allocator (MEM-5)
 
-An **allocator parameter** — an `in` parameter whose type is the library protocol
-**`alloc`** (Memory §5; concretely `(A : alloc, in a : ptr(mut A))`) — gains, beyond
+An **allocator parameter** is an `in` parameter whose type has the library protocol
+**`alloc`** (Memory §5.2.1; Stdlib appendix §5.1) as its pointee, in exactly one of two
+spellings:
+
+- **`in a : ptr(mut alloc)`** — the protocol written as the pointee (Memory §5.2.1 shape B);
+- **`(A : alloc, in a : ptr(mut A))`** — the generic spelling, `a`'s pointee a comptime
+  type-parameter `A` of the same function, constrained by `alloc`.
+
+No other parameter is one (MEM-15). A parameter of a **concrete** type that satisfies `alloc` —
+`in ar : ptr(mut Arena)` — is an **ordinary** parameter: it is never elided, it is not the
+body's ambient, and every call passes it explicitly; likewise `get`'s `in a : ptr(Arena)`
+(Memory §5.4). A function that asks for a particular allocator type thus never silently
+receives the ambient one (I3).
+
+```
+fa := fn(in ar : ptr(mut alloc)) -> u64 { 0 }              # allocator parameter
+fg := fn(A : alloc, in ar : ptr(mut A)) -> u64 { 0 }       # allocator parameter (generic; short calls: spec#201)
+fc := fn(in ar : ptr(mut Arena)) -> u64 { 0 }              # ordinary parameter
+
+alloc::with(amb) {
+  x := fa()                 # ar = ptr(mut amb)
+  z := fc()                 # ill-formed: missing argument `ar`
+  w := fc(ptr(mut amb))     # explicit
+}
+```
+
+An allocator parameter gains, beyond
 ordinary defaults, the right to be **elided**: when omitted at the call, it is filled from
 the caller's **ambient allocator** rather than from a `§5.1` default expression. The two
 mechanisms are distinct and ordered — an elided allocator resolves as: **(1)** the nearest
-enclosing `alloc::with` scope (Memory §5), **(2)** the enclosing function's own `alloc`
-parameter (within a function body an `alloc` parameter **is** the ambient), **(3)** a §5.1
+enclosing `alloc::with` scope (Memory §5), **(2)** the enclosing function's own allocator
+parameter (within a function body an allocator parameter **is** the ambient), **(3)** a §5.1
 default if the parameter declares one, otherwise **(4)** a **compile error** ("allocator
 required"). There is **no** silent fallback to a hidden heap (I3). Because the parameter is
 **declared in the signature** and the ambient is a **named binding in scope**, the elision
@@ -489,6 +514,17 @@ is a local arena, `defer close(a)`, and `alloc::with(a) { … }` or an explicit 
 §5.2.1). An elided argument is a use of the ambient place: if that place is consumed on a path
 reaching the call (`alloc::with(a) { close(a) ; f() }`), the call is a linearity error (Memory
 §5.9).
+
+**`A` when a generic-spelled allocator parameter is elided.** The omitted argument is the one
+steps (1)–(3) supply — `ptr(mut X)` for the place `X` an `alloc::with` names, the enclosing
+function's allocator parameter itself, or the §5.1 default `ptr(mut P)` — and it counts among
+the runtime arguments from which Comptime §3.3 infers comptime type-parameters, exactly as if it
+were written as `a`'s argument. `A` is therefore the concrete type of the allocator the elision
+supplies — for the enclosing function's allocator parameter, the concrete allocator type of the
+caller's instance (both spellings are monomorphized per concrete type, Stdlib appendix §5.1) —
+and the callee is monomorphized at it. Where the positional arguments bind when the callee has a
+comptime type-parameter that the call may write or leave to inference is not settled here
+(spec#201).
 
 **Which parameter a short call omits (FN-16).** A free call `f(…)` whose callee has one
 allocator parameter `a`, not named at the call, and no comptime type-parameter (which a call
@@ -536,7 +572,7 @@ is ill-formed; `g(p, 5, 7)` or `g(ar = p, x = 5)` says the written intent and `g
 the elided one. Where both readings are viable and differ otherwise — the written reading
 omits an `out`, or a variadic takes the difference — and for a callee with several allocator
 parameters, the binding is not settled here (spec#175); nor is the receiver call `recv.f(…)`
-(spec#176), nor a callee with a comptime type-parameter (spec#177). Naming the allocator
+(spec#176), nor a callee with a comptime type-parameter (spec#201). Naming the allocator
 beside positional arguments, `dk(5, ar = p)`, gives `ar` twice and is §5.3's error.
 
 **UFCS interaction.** An elided allocator parameter does **not** participate in receiver
@@ -822,7 +858,11 @@ A conforming implementation MUST:
    §8.1; I1/I3);
 6. permit defaults only on `in` parameters (visible in the signature, evaluated at
    the call site) and named arguments via the struct-construction `=` mechanism,
-   rejecting an argument given both positionally and by name (§5); and bind a short free
+   rejecting an argument given both positionally and by name (§5); treat as an allocator
+   parameter exactly an `in` parameter of type `ptr(mut alloc)` or `ptr(mut A)` with `A : alloc`
+   a comptime type-parameter of the same function — never one of a concrete type such as
+   `ptr(mut Arena)`, which is ordinary and passed explicitly — and, when a generic-spelled one is
+   elided, infer `A` from the argument the elision supplies (§5.5; MEM-15); and bind a short free
    call to a callee with one allocator parameter and no comptime type-parameter by its
    written and elided readings, rejecting with a located Semantic diagnostic that names
    both parameters a call whose two viable readings differ in whether the allocator or a
