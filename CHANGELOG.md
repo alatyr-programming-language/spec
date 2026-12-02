@@ -49,6 +49,8 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+## 1.13.0 — 2026-12-02
+
 **Normative — comptime type-parameters are inference-only in a call that elides the allocator
 (Functions §5.5, §10 item 6; Comptime §3.3; FN-17, FN-16, MEM-15).** FN-16's readings covered only a
 callee with no comptime type-parameter, so no short call to a generic callee was defined. Examples
