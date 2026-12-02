@@ -595,6 +595,6 @@ allocator.
 - *(c) `ptr(mut alloc)` only.* It contradicts Functions §5.5's own generic spelling and drops elision
   for a function generic over its allocator.
 
-**Not settled here.** Where the positional arguments bind when the callee has a comptime
-type-parameter that the call may write or leave to inference — FN-16's readings are scoped to a
-callee with none (spec#201).
+**Short calls.** `A` takes no position in either of FN-16's readings: a call that elides `a` leaves
+every comptime type-parameter to inference, and a call that writes one writes the allocator too
+(FN-17, spec#201).

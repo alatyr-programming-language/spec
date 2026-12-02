@@ -49,6 +49,24 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — comptime type-parameters are inference-only in a call that elides the allocator
+(Functions §5.5, §10 item 6; Comptime §3.3; FN-17, FN-16, MEM-15).** FN-16's readings covered only a
+callee with no comptime type-parameter, so no short call to a generic callee was defined. Examples
+are `push := fn(T : type, in ar : ptr(mut alloc), v : ptr(mut Vec(T)), x : T)` and the generic
+allocator spelling `(A : alloc, in a : ptr(mut A))`. In both readings, written and elided, every
+comptime type-parameter is now left to inference and takes no position, so `push(ptr(mut v), 5)`
+elides `ar` and infers `T`. A call that writes a type-parameter does not elide the allocator but
+writes it too: `push(u64, ptr(mut a), ptr(mut v), 5)`. Its type-writing binding binds the positional
+arguments to the parameters in order and must bind every type-parameter and the allocator; it applies
+when it is viable and neither reading is. `push(u64, ptr(mut v), 5)` takes
+the written reading and is ill-formed. A call is still read by its argument count and names, never by
+argument types or kinds, and never by the ambient. Rejected: writing or omitting type-parameters and
+the allocator independently (up to four readings, and it would need the argument's kind); no elision
+for a generic callee (it would cut the ambient off from `Vec(T)` and `HashMap`). A call where a
+type-writing binding competes with a reading stays open, and so do a binding for a call that writes
+only some type-parameters and a call that names one (spec#206), as does a callee that also has a comptime non-type parameter
+(spec#208). (spec#201.)
+
 **Normative — `fmt` never breaks a line at a range's `..` or `..=` (Tooling §4.3.3; TOOL-30, TOOL-28,
 TOOL-2).** §4.3.3 did not say whether a range `lo..hi` / `lo..=hi` is a binary-operator chain that
 TOOL-28 breaks after its operator. It is not: `fmt` never breaks a line at `..` or `..=`, and an
@@ -89,9 +107,8 @@ ambient, passed explicitly, as `get`'s `ptr(Arena)` already was. When a generic-
 the argument the elision supplies counts for Comptime §3.3 inference as if written, so `A` is the
 type of the allocator supplied. Rejected: any `ptr(mut T)` with `T : alloc` (it needs a rule for an
 ambient of another type, and its line against `ptr(Arena)` would rest on `mut` alone); `ptr(mut alloc)`
-only (it contradicts the generic spelling and drops elision for generic allocators). Where the
-positional arguments of a short call bind when the callee has a comptime type-parameter stays open
-(spec#201). (spec#177.)
+only (it contradicts the generic spelling and drops elision for generic allocators). How a short
+call binds when the callee has a comptime type-parameter is FN-17 (spec#201). (spec#177.)
 
 ## 1.12.0 — 2026-11-25
 
