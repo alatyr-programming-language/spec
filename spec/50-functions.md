@@ -483,7 +483,7 @@ receives the ambient one (I3).
 
 ```
 fa := fn(in ar : ptr(mut alloc)) -> u64 { 0 }              # allocator parameter
-fg := fn(A : alloc, in ar : ptr(mut A)) -> u64 { 0 }       # allocator parameter (generic; short calls: spec#201)
+fg := fn(A : alloc, in ar : ptr(mut A)) -> u64 { 0 }       # allocator parameter (generic)
 fc := fn(in ar : ptr(mut Arena)) -> u64 { 0 }              # ordinary parameter
 
 alloc::with(amb) {
@@ -522,27 +522,30 @@ the runtime arguments from which Comptime §3.3 infers comptime type-parameters,
 were written as `a`'s argument. `A` is therefore the concrete type of the allocator the elision
 supplies — for the enclosing function's allocator parameter, the concrete allocator type of the
 caller's instance (both spellings are monomorphized per concrete type, Stdlib appendix §5.1) —
-and the callee is monomorphized at it. Where the positional arguments bind when the callee has a
-comptime type-parameter that the call may write or leave to inference is not settled here
-(spec#201).
+and the callee is monomorphized at it. `A` takes no position in such a call (FN-17, below).
 
 **Which parameter a short call omits (FN-16).** A free call `f(…)` whose callee has one
-allocator parameter `a`, not named at the call, and no comptime type-parameter (which a call
-may leave unwritten, Comptime §3.3) has two **readings**:
+allocator parameter `a`, not named at the call, has two **readings**. In both, every comptime
+type-parameter of the callee — `A` of the generic spelling included — is left to inference
+(Comptime §3.3) and takes no position (FN-17); the positional arguments bind the other
+parameters:
 
 - the **written** reading — `a` takes its position, and the *i*-th positional argument binds
-  the *i*-th parameter (§5.3);
+  the *i*-th parameter that is not a comptime type-parameter (§5.3);
 - the **elided** reading — `a` is elided and takes no position, and the *i*-th positional
-  argument binds the *i*-th parameter other than `a`.
+  argument binds the *i*-th parameter that is neither `a` nor a comptime type-parameter.
 
 A reading is **viable** when every positional argument binds a parameter (a trailing variadic
 parameter takes the surplus, §7, and is always bound, possibly to no arguments), no parameter
 is bound both positionally and by name (§5.3), and every parameter it leaves unbound may be
-omitted: an `in` parameter with a default (§5.1), an `out` parameter by projection (§2.3), or
-`a` itself, resolved by steps (1)–(4) above. The readings depend on the parameter list, the
-number of positional arguments and the names of the named ones — never on the argument types,
-and never on whether an ambient is in scope, so a call means the same inside and outside
-`alloc::with`.
+omitted: an `in` parameter with a default (§5.1), an `out` parameter by projection (§2.3), a
+comptime type-parameter, left to inference (Comptime §3.3), or `a` itself, resolved by steps
+(1)–(4) above. The readings depend on the parameter list, the
+number of positional arguments and the names of the named ones — never on the argument types
+or on whether an argument is a type or a value, and never on whether an ambient is in scope,
+so a call means the same inside and outside `alloc::with`. For a callee with a comptime
+type-parameter, the rules below choose the binding only when its type-writing binding (FN-17,
+below) is not viable:
 
 - If exactly one reading is viable, it is the call's binding. If both are viable and bind
   every argument to the same parameter — the positional arguments do not reach `a`'s
@@ -572,8 +575,45 @@ is ill-formed; `g(p, 5, 7)` or `g(ar = p, x = 5)` says the written intent and `g
 the elided one. Where both readings are viable and differ otherwise — the written reading
 omits an `out`, or a variadic takes the difference — and for a callee with several allocator
 parameters, the binding is not settled here (spec#175); nor is the receiver call `recv.f(…)`
-(spec#176), nor a callee with a comptime type-parameter (spec#201). Naming the allocator
-beside positional arguments, `dk(5, ar = p)`, gives `ar` twice and is §5.3's error.
+(spec#176). Naming the allocator beside positional arguments, `dk(5, ar = p)`, gives `ar` twice
+and is §5.3's error.
+
+**Comptime type-parameters in a short call (FN-17).** Only a call that leaves every comptime
+type-parameter of the callee to inference may elide `a`; a call that writes one writes `a` too.
+Such a call has the callee's **type-writing binding**: the *i*-th positional argument binds the
+*i*-th parameter, type-parameters included, as `max(u64, a, b)` does (Comptime §3.3). It is
+viable when it is viable in the sense above, binds every type-parameter, and binds `a` — `a` is
+never omitted from it. It is the call's binding when it is viable and neither reading is. Where
+a type-parameter cannot be inferred, the caller writes it, and so the allocator too.
+
+```
+push := fn(T : type, in ar : ptr(mut alloc), v : ptr(mut Vec(T)), x : T) { … }
+
+alloc::with(amb) {
+  push(ptr(mut v), 5)                    # elided: ar = ptr(mut amb), v = ptr(mut v), x = 5; T inferred
+  push(ptr(mut a), ptr(mut v), 5)        # written: ar = ptr(mut a), v = ptr(mut v), x = 5; T inferred
+  push(u64, ptr(mut a), ptr(mut v), 5)   # fully explicit: T = u64, ar = ptr(mut a)
+  push(u64, ptr(mut v), 5)               # ill-formed: written reading, ar = u64
+}
+```
+
+The count alone settles each line. `push(ptr(mut v), 5)` has only the elided reading: the
+written one binds `ar = ptr(mut v)`, `v = 5` and leaves `x` unbound, and the type-writing
+binding leaves `v` and `x` unbound. `push(u64, ptr(mut v), 5)` is not an elided call with `T`
+written, because no such call exists. Its only viable binding is the written reading, which
+binds the type `u64` to `ar`, so the call is ill-formed.
+
+Where the type-writing binding and one of FN-16's readings are both viable, the binding is not
+settled here (spec#206). That needs a callee with a parameter a call may omit: with
+`f := fn(A : alloc, in a : ptr(mut A), k : u64 = 7) { … }`, `f(Arena, p)` fits both
+`A = Arena, a = p` and the written reading `a = Arena, k = p`. By contrast, `f()` is elided, and
+`f(p)` is FN-16's ill-formed shape, since the type-writing binding would leave `a` unbound. No
+binding here writes only some of the type-parameters. A call meant that way is bound by its count
+like any other, and it is ill-formed unless the count fits one of the bindings above. Whether such a
+call gets a binding of its own is spec#206's question. Nor is a short call settled here when the
+callee has both a comptime type-parameter and a comptime parameter that is not a type, which
+Comptime §3.3 never infers (spec#208), nor a call that names a type-parameter,
+`push(ptr(mut v), 5, T = u64)` (spec#206).
 
 **UFCS interaction.** An elided allocator parameter does **not** participate in receiver
 binding: `recv.f(…)` binds `recv` to the first **written** (non-elided) parameter, and the
@@ -863,11 +903,18 @@ A conforming implementation MUST:
    a comptime type-parameter of the same function — never one of a concrete type such as
    `ptr(mut Arena)`, which is ordinary and passed explicitly — and, when a generic-spelled one is
    elided, infer `A` from the argument the elision supplies (§5.5; MEM-15); and bind a short free
-   call to a callee with one allocator parameter and no comptime type-parameter by its
-   written and elided readings, rejecting with a located Semantic diagnostic that names
-   both parameters a call whose two viable readings differ in whether the allocator or a
-   defaulted parameter is omitted — by the parameter list and the argument count and
-   names alone, never by the argument types or the ambient (§5.5; FN-16);
+   call to a callee with one allocator parameter by its written and elided readings, in
+   both of which every comptime type-parameter is inferred and takes no position, rejecting
+   with a located Semantic diagnostic that names both parameters a call whose two viable
+   readings differ in whether the allocator or a defaulted parameter is omitted — by the
+   parameter list and the argument count and names alone, never by the argument types or
+   kinds or the ambient (§5.5; FN-16) — and, for a callee with a comptime type-parameter,
+   take its type-writing binding (positional arguments bound to the parameters in order,
+   type-parameters included, every type-parameter and the allocator bound) when that binding
+   is viable and neither reading is, never eliding the allocator in it, and apply FN-16's
+   rules only when that binding is not viable — not settled are a call where it and a
+   reading are both viable and a call that names a type-parameter (spec#206), and a callee
+   that also has a comptime parameter that is not a type (spec#208) (§5.5; FN-17);
 7. treat an ABI as a comptime value, default it from the target, allow per-site
    `@abi(value)` selecting the calling convention on a function, provide the prelude
    ABI values and accept a user-defined `Abi(...)` value, and support `@abi(naked)` —
