@@ -74,6 +74,10 @@ plainly in the text, that is itself a gap worth recording.
   issue then loses the label. Until then the compiler refuses the form with a located
   diagnostic; a refusal can be relaxed later, additively (`I10`), while a guess cannot be
   taken back.
+- **Weigh options by the principles and by real code** (owner, 2026-12-02). Before offering
+  the owner options, show how typical code (the compiler's `lib/` and `test/`, the benchmarks)
+  is written under each one. Weigh them by `PRIN-3`/`PRIN-4` and by real usage, never by how
+  short the rule is or by call-site visibility. `AGENTS.md` has the full rule.
 - **Stay in scope.** A pull request adds no wording beyond its decision, and a review is
   scoped to the decision and the passages it changes. Findings outside that scope are
   filed (as `latent`, if they are gaps), not folded in.

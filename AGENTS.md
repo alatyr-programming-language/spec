@@ -150,6 +150,15 @@ implementations produce compatible results without guessing).
   blocks a decision already made; the issue then loses the label. Until then the compiler
   **refuses the form with a located diagnostic** — a refusal can be relaxed later, additively
   (`I10`), while a guess cannot be taken back.
+- **Weigh options by the principles and by real code (owner rule, 2026-12-02).** The language is
+  expressed from its invariants and principles. Every other choice is made for the user's
+  convenience, efficiency and flexibility. Before an issue offers the owner options, find how the
+  construct is actually written: the compiler's `lib/` and `test/`, and the benchmarks. Show that
+  typical code under each option. Weigh by `PRIN-3`/`PRIN-4` (an omission that is declared and
+  visible in the package is not hidden; ergonomics and real usage frequency decide) and never by the
+  brevity of the rule or by "visible at the call site". The compiler skips 1.13.0 (it stays pinned
+  at 1.12.0) because MEM-15 and FN-17 were offered without this check and made
+  `alloc::with(ar) { vec::with_capacity(u32, n) }` ill-formed.
 - **Scope.** A PR adds no wording beyond its decision, and a review stays scoped to the
   decision and the passages it changes; what a review finds outside that scope is filed
   (as `latent`, if it is a gap), not folded into the PR.
