@@ -671,8 +671,8 @@ over an enum (e.g. `typeinfo(T)`'s) is exhaustive on the same rule as a runtime 
 
 **Unrolling**: the body is emitted **once per element**, with `x` bound as a
 **comptime value**. The result is straight-line code with **no runtime loop**.
-The collection may be a comptime-variadic's pack name — the only position that name may
-take (Functions §7.1; FN-14).
+The collection may be a comptime-variadic's pack name — one of the two positions that name may
+take, the other being a forwarded pack (Functions §7.1; FN-14, FN-18).
 
 #### 8.4 Marking
 
