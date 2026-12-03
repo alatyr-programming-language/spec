@@ -71,7 +71,8 @@ and **deferred (additive) growth**.
   type mentions is inferred, and written only together with the allocator, FN-17).
 - `[x]` **7. Control flow.** Raw asm (labels/jumps) + structured (if/match/loop/while/for/
   break/return) in a single language (CF-1/FND-9); match exhaustive; safety via MEM-2/TYP-8; `for x in e`
-  applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11).
+  applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11); `if e is P` /
+  `while e is P` test one pattern, defined as a `match` (CF-12).
 - `[x]` **8. Modules / visibility / packages.** Single tree (files-by-path + `mod{}`; a scanned file or
   directory stem must be an identifier, else the package is ill-formed, MOD-17), private+`pub`-chain
   (down-tree privacy) with module scopes nested along the tree, so an ancestor's names are in scope
@@ -83,7 +84,7 @@ and **deferred (additive) growth**.
 - `[x]` **9. Comptime and generics.** Boundary (CT-7; a constant expression — literals
   combined by the built-in scalar operators, `-16`, `0 - 1` — is comptime by its form, CT-13; an integer one is
   computed exactly and its result checked like a literal, `-1 : u8` rejected and `-128 : i8` accepted, `unchecked`
-  changing nothing, a floating-point one per operation in its IEEE format, CT-14; open: spec#86, #87, #88, #91), generics (CT-3), constraint-predicates (CT-4),
+  changing nothing, a floating-point one per operation in its IEEE format, CT-14; open: spec#86, #87, #88, #91), generics (CT-3; a variant constructor written through an unapplied type-function, `Option.None`, takes its type arguments from the slot it fills, CT-15), constraint-predicates (CT-4),
   comptime execution (CT-8), introspection (CT-6; every `TypeInfo` case carries `owning`, whether `T` is owning, STD-12) + comptime field projection `a.(f)` (TYP-9) + comptime
   variant matching `T.(v)` (CT-9 — together making the v1 structural derives ordinary library code over
   `typeinfo` for **every** type, struct/array/enum, with no comparison built into the compiler's checker or
@@ -129,7 +130,7 @@ and **deferred (additive) growth**.
   per-module compilation + the output-neutral content-addressable cache / incremental build (TOOL-6).
   Build defaults: the artifact name — the manifest binding plus the `kind`×`container` affix (TOOL-11);
   the entry point as an Alatyr path + the `startup` mode `raw`/`libc` (TOOL-12) with the per-target
-  entry prologue `@abi(entry)` (FN-12); fixed project paths + the `target_dir` layout + CLI-only
+  entry prologue `@abi(entry)` (FN-12), implicit on the entry declaration, default `main` (TOOL-31); fixed project paths + the `target_dir` layout + CLI-only
   relocation (TOOL-13); upward manifest discovery + the manifest-less invocation (TOOL-14); and symbol
   emission per artifact `kind` with `target.kind` visible to source (MOD-13), and the manifest handle's
   status — package-wide by down-tree privacy, never `pub`, clashing with a same-named module (TOOL-15).

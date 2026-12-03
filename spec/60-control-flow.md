@@ -165,6 +165,47 @@ A missing `else` is permitted only in **statement position** (the `if` produces 
 value and is not consumed for one). An `if` **consumed for a value** MUST have an
 `else`, so that every path produces a value of the common type.
 
+#### 4.1 Pattern conditions — `if e is P` (CF-12)
+
+The condition of an `if` may instead be a **pattern condition** `e is P`: the scrutinee `e`, the
+contextual keyword `is` (Grammar §2.3), and a pattern `P` of §5.2, OR-patterns included. It
+tests whether the value of `e` matches `P`, and binds `P`'s variables for the then-branch:
+
+```alatyr
+if arm is Some(a) {
+  visit(a)
+} else {
+  done()
+}
+```
+
+It is **defined by lowering to `match`** (§5), and has no meaning of its own beyond it:
+
+| form | is exactly |
+|---|---|
+| `if e is P { A } else { B }` | `match e { P => { A }; _ => { B } }` |
+| `if e is P { A }` | `match e { P => { A }; _ => {} }` |
+| `if e is P { A } else if …` | `match e { P => { A }; _ => { if … } }` |
+
+So `e` is evaluated **once**, before the test; the variables `P` binds are in scope in `A` only
+— not in the `else` branch, not after the `if` — and may shadow outer names as a `match` arm's
+do (Declarations §6.1); and everything the table's `match` is subject to applies unchanged: the
+pattern rules and the scrutinee's type (§5.2, §5.4), the unreachable-arm error (§5.3), the
+value rule (§3), and the safety analyses (§9). In particular `P` MUST be **refutable**: a `P`
+that matches every value of `e`'s type (`_`, a bare binding, `true | false`) makes the `_` arm
+unreachable, a compile error — bind with `:=` instead. The `_` arm makes the `match` exhaustive,
+so a pattern condition is never a non-exhaustive match. The rules of §4 above apply as to any
+`if`: one consumed for a value MUST have an `else`, and an `else if` chain may mix truthy
+and pattern conditions.
+
+A pattern condition is the **whole** condition: `is` binds looser than every operator, so in
+`e is P` the scrutinee is all of the expression before `is`, and a pattern condition is not an
+operand of `and` / `or` / `not` (§8.1) — `if x is Some(v) and v > 3 { … }` is a Parse diagnostic;
+nest the test (`if x is Some(v) { if v > 3 { … } }`). `e is P` is not an expression: it has no
+`bool` value and appears only as the condition of `if` and `while` (§6). `comptime if` keeps a
+truthy condition; the comptime pattern test is `comptime match` (Comptime §8.2). `match` stays the
+general form — several patterns with their own bodies, a value from each.
+
 ---
 
 ### 5. `match`
@@ -252,6 +293,13 @@ For a `match` over a **scalar**:
 - **`loop { … }`** — an unconditional loop; **`break value`** turns it into a
   **loop-expression** yielding `value` (§7.2).
 - **`while cond { … }`** — `cond` truthy (§4), no parentheses, braced body.
+- **`while e is P { … }`** — a **pattern condition** (§4.1; CF-12): each iteration evaluates `e`
+  once and runs the body while its value matches `P`, with `P`'s variables bound in the body
+  only; the first value that does not match exits the loop. It is exactly
+  `loop { match e { P => { … }; _ => { break } } }`, where `break` / `continue` in the body, and
+  a `@label` on the `while`, belong to that `loop` — so `continue` re-evaluates `e` — and the
+  form stays a statement like every `while` (§7.2). `P` MUST be refutable, as in §4.1. So
+  `while arm is Some(a) { visit(a); arm = next(a) }` walks a list.
 - **`for x in e { … }`** — iterates a **structural iterator protocol** (a comptime
   shape — the general protocol mechanism is Comptime §6; the `Iterator` shape itself is
   defined in the Stdlib appendix §2.4); ranges and arrays satisfy it from the
@@ -415,7 +463,8 @@ explicitly: `defer { _ := print("bye\n") }` (Memory §5.8; SYN-10).
 Each structured form lowers to labels + jumps by a documented rule (I1), so the
 emitted branch structure is predictable:
 
-- `if` → a conditional branch over the two block bodies;
+- `if` → a conditional branch over the two block bodies; an `if` or `while` with a pattern
+  condition → the lowering of the `match` it is defined as (§4.1, §6);
 - `match` → a documented dispatch (a branch chain or a jump table on the tag/scalar);
 - `loop` / `while` / `for` → a loop label with a back-edge and an exit branch;
   `break` / `continue` → jumps to the loop's exit / back-edge label (or the named
@@ -449,13 +498,14 @@ labeled-block ::= label-attr block                     (* structured: break name
 (* label names are break/continue targets only — no address, not usable in value position (§2.1)   *)
 
 (* structured (§4–§7) — conditions unparenthesized, bodies braced *)
-if-expr       ::= "if" expr block [ "else" ( if-expr | block ) ]
+if-expr       ::= "if" condition block [ "else" ( if-expr | block ) ]
+condition     ::= expr [ "is" pattern { "|" pattern } ]   (* truthy, or a pattern condition (§4.1; CF-12); `is` contextual *)
 match-expr    ::= "match" expr "{" match-arm { (";" | newline) match-arm } "}"
 match-arm     ::= pattern { "|" pattern } "=>" ( expr | block )   (* OR-pattern: alternatives share one body (§5.4) *)
                 | comptime-for-arm                                 (* comptime for x in <comptime collection> { arms } — unrolled, one copy per iteration (Comptime §5.5) *)
 comptime-for-arm ::= "comptime" "for" ident "in" expr "{" match-arm { (";" | newline) match-arm } "}"
 loop-expr     ::= "loop" block
-while-stmt    ::= "while" expr block
+while-stmt    ::= "while" condition block
 for-stmt      ::= "for" ident "in" expr block
 break-stmt    ::= "break" [ struct-label ] [ expr ]   (* struct-label resolved semantically, §7.1 *)
 continue-stmt ::= "continue" [ struct-label ]         (* struct-label must be a loop (§7.1) *)
@@ -527,7 +577,10 @@ A conforming implementation MUST:
 4. test `match` arms first-match-wins with no implicit fall-through, reject a
    non-exhaustive `match` and a wholly-unreachable arm, restrict scalar scrutinees to
    integer/`char`/`bool` (not float), interpret `a..b` half-open and `a..=b`
-   inclusive, and verify scalar coverage over the type's `[min, max]` (§5; I11);
+   inclusive, and verify scalar coverage over the type's `[min, max]` (§5; I11); and accept
+   the pattern condition `e is P` of `if` and `while` exactly as the `match` it is defined as,
+   its bindings scoped to the then-branch or loop body, rejecting an irrefutable `P` and a
+   pattern condition combined with `and` / `or` / `not` (§4.1, §6; CF-12);
 5. support `loop` (+ `break value`), `while`, and `for` over the structural iterator
    protocol; target unlabeled `break`/`continue` at the nearest loop, `break name` at
    a named loop or block, and `continue name` at a named **loop only** (rejecting

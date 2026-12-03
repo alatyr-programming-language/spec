@@ -37,12 +37,12 @@ resolve design forks. Terms are defined once in **`../glossary.md`**.
 | `memory.md` | Memory, lifetime, ownership, allocation | MEM-1..15 |
 | `types.md` | Types, layout, branding, construction | TYP-1..19 |
 | `functions-abi.md` | Functions, declarations, ABI | FN-1..17 |
-| `comptime.md` | Comptime, generics, protocols, introspection | CT-1..14 |
+| `comptime.md` | Comptime, generics, protocols, introspection | CT-1..15 |
 | `operators.md` | Operators, indexing, member access, conversions | OP-1..10 |
-| `control-flow.md` | Control flow, labels, errors (`?`/`!`, Tryable) | CF-1..11 |
+| `control-flow.md` | Control flow, labels, errors (`?`/`!`, Tryable) | CF-1..12 |
 | `modules.md` | Modules, visibility, packages, paths | MOD-1..17 |
 | `codegen.md` | Codegen, lowering, optimization, backends, conventions | CG-1..19 |
 | `syntax.md` | Lexis, separators, declaration/expression grammar, `@` | SYN-1..12 |
-| `tooling.md` | Tooling, manifest, packages, tests | TOOL-1..30 |
+| `tooling.md` | Tooling, manifest, packages, tests | TOOL-1..31 |
 | `stdlib.md` | Prelude/stdlib definitions, streams, process inputs | STD-1..12 |
 | `concurrency.md` | Concurrency | CC-1..9 |

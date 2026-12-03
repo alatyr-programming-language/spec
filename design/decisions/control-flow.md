@@ -38,7 +38,54 @@ across the family: an `if`/`match` expression's type is the common type of its a
 `loop` becomes an expression whose type is the **common type of all reachable
 `break`-with-value exits** (no reachable break → `Never`). `for x in <iterator>` ranges
 over the **structural iterator protocol** from the prelude — a protocol form, not a
-hardwired set of types — so iteration is library-extensible.
+hardwired set of types — so iteration is library-extensible. A single-pattern test is the
+pattern condition `if e is P` / `while e is P`, defined as a `match` (CF-12).
+
+### CF-12. `if e is P` and `while e is P` — a one-pattern test, defined as a `match`
+*provenance: refines CF-2 (`match` is the one pattern-binding conditional) on CF-1 (structured sugar
+lowers by documented rules) · spec: Control Flow §4.1, §6, §10, §11, §12 item 4; Grammar §2.3, §3.7;
+Tooling §4.3.2, §4.3.3 · owner decision 2026-12-02, after the decision audit*
+
+**Question.** `match` was the only conditional that binds a pattern. Taking the one interesting
+variant therefore took a whole two-arm `match` with an empty or exit-only second arm, and walking a
+list took `loop { match arm { Some(a) => { … }; None => { break } } }`. The compiler's own source
+and library had 1133 `None => { break }` arms at the time of the decision. `if opt` tests an `Option` (it is truthy) but binds
+nothing.
+
+**Decision (owner, 2026-12-02).** **An `if` or `while` condition may be a pattern condition
+`e is P`.** `if e is P { A } else { B }` is exactly `match e { P => { A }; _ => { B } }` (no
+`else`: `_ => {}`), and `while e is P { A }` is exactly `loop { match e { P => { A }; _ => { break } } }`.
+`P`'s variables are in scope in `A` only.
+
+**The details**, each read off that lowering so nothing new is defined:
+- `e` is evaluated once per test, before it; `P` is any pattern a `match` arm takes, OR-patterns
+  included; it MUST be refutable, since an irrefutable one makes the `_` arm unreachable (Control Flow §5.3).
+- `else if` chains continue as for any `if`, and may mix truthy and pattern conditions; a
+  value-consumed one needs its `else`; `while` stays a statement, and `break` / `continue` / a
+  `@label` act on the loop of the lowering, so `continue` re-tests.
+- `is` is a **contextual** keyword, only right after the condition's expression: the word stays
+  free as an identifier, as `in`, `out` and `scoped` are. `is` binds looser than every operator,
+  and `e is P` is not an expression: it has no `bool` value and is not an operand of `and` / `or` /
+  `not`. Combining a test with a further condition is written by nesting.
+- `comptime if` keeps a truthy condition; the comptime pattern test is `comptime match`.
+- **Formatter (one canonical shape).** `if e is P {` / `while e is P {`, one space each side of
+  `is`; the rest of the construct is laid out exactly as with a truthy condition (TOOL-24 included);
+  an overflowing header never breaks at `is`, wraps inside the scrutinee or pattern by their own
+  rules, and an OR-pattern breaks before each `|` as in a `match` arm.
+
+**Why.** The non-matching path is defined — skip, `else`, or loop exit — so CF-2's exhaustiveness
+reason (I11) is met by the lowering's `_` arm. The form is sugar over `match` with a documented
+expansion (I1, CF-1) and hides no flow (I3); it costs nothing a `match` would not (I2), and it is
+additive (I10). `match` stays the general form: several patterns, each with its own body and value.
+Keeping `is` out of `and` / `or` keeps the scope of a binding a plain block; a binding that flows
+through `and` into the rest of a condition is a further rule, left additive.
+
+**Rejected.** *Only `match`* — the cost above. *`is` as a `bool` expression* (`x is Some(_) and …`)
+— its bindings would need a flow-sensitive scope across `and`/`or`/`not`, and without bindings it
+adds nothing over a `match` or a truthy test. *A reserved keyword `is`* — it would take a common
+word from every program for a construct that occurs in one position. *A `let`-style form*
+(`if let Some(a) = e`) — it reverses the reading order of the scrutinee and the pattern and needs a
+word the language does not have.
 
 ### CF-3. Structured constructs are checked: definite assignment, linearity, no UB
 *spec: Control Flow §9*

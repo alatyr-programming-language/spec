@@ -86,7 +86,7 @@ module, so it carries the `Package` value *and* the root module's ordinary code 
 **single-file package** (manifest + code in one file) is normal. The manifest is
 **optional** and **everything defaults**: zero `Package` values → a default package is
 synthesized; an omitted `version` → `"0.1.0"`; omitted/empty `targets` and an omitted
-triple → the build host's whole `Machine` variant (executable, `_start`; TOOL-18) — so a trivial
+triple → the build host's whole `Machine` variant (executable, `main`; TOOL-18, TOOL-31) — so a trivial
 single-file program needs no
 manifest at all (OP-1 — no ceremony for the common case). The `Package` binding is
 **comptime by nature**, and its **name is the source-visible handle** read as
@@ -235,7 +235,7 @@ the using-module model, deferred until measured worthwhile.)
 **Why.** TOOL-5 fixed one half of the separation — `build`/`run` ignore `@test` items — and
 left the other half unstated: what the test artifact does with the *program's* entry. The
 runner needs an entry of its own (it starts the process that runs one test), and a program
-is free to declare one too (`entry = "_start"` is the default, and a freestanding program
+is free to declare one too (`entry = "main"` is the default, TOOL-31, and a freestanding program
 may write the symbol itself). With nothing said, the two land in one artifact and the
 assembler rejects the duplicate symbol — a program is unbuildable under `test` for a reason
 that has nothing to do with its tests, and two implementations may "solve" it differently
@@ -245,8 +245,9 @@ so `test` drops what belongs to `build`.
 **The rule.** The artifact `alatyr test` builds is a distinct artifact whose entry point is
 the **runner's**. The package's declared entry — the declaration `Target.entry` names (TOOL-12) and any entry the
 program defines itself — is **not linked into it**. Everything else is unchanged and
-unprivileged: `main` is an ordinary function, present in the test artifact only if a test
-reaches it under the normal reachability rules. Conversely `build`/`run` keep the program's
+unprivileged: every other function is ordinary, present in the test artifact only if a test
+reaches it under the normal reachability rules. (*Amended:* this sentence first named `main` as
+such a function; since TOOL-31 `main` is the default entry, so it is the excluded declaration.) Conversely `build`/`run` keep the program's
 entry and drop the `@test` items (TOOL-5), so neither artifact is the other with additions.
 
 **Rejected.** Making the runner yield the symbol to the program (calling the program's entry
@@ -413,7 +414,7 @@ entry state**; a raw `naked` entry drops it, so the promise had no mechanism beh
 declaration `_start` in the **root module** (the manifest file), `"boot::start"` is `start` in
 `‹source_dir›/boot.al`. The **linker symbol** is then whatever that declaration emits (Modules §6.1, or the
 exact name of its `@export("…")`, Modules §6.3), and the toolchain **always passes `-e <symbol>` explicitly** — never
-relying on the linker's own default. The default is `"_start"`. It is applicable to `kind = executable` and
+relying on the linker's own default. The default is `"main"` (TOOL-31; first written as `"_start"`). It is applicable to `kind = executable` and
 `kind = object`; on `static_lib` / `shared_lib` / `source` an explicit `entry` is a Config diagnostic.
 
 *A declaration named by `entry` that does not exist* is a **Codegen-stage diagnostic** raised **before** `ld`
@@ -445,8 +446,9 @@ deterministic (§5).
 conventions and libc-compatible layouts (FN-9); whether libc is linked at all is `startup`'s decision. A
 hosted target with `startup = raw` is a normal, supported configuration — indeed the default one.
 
-**Rejected.** Defaulting `entry` to `"main"` — `main` is meaningful only in the `libc` mode, where something
-calls it; under the default `raw` mode it would be a name with no caller. `entry` as a **raw linker symbol**
+**Rejected.** *Superseded by TOOL-31:* Defaulting `entry` to `"main"` — `main` is meaningful only in the `libc` mode, where something
+calls it; under the default `raw` mode it would be a name with no caller. (TOOL-31 gives it one: the
+entry declaration carries `@abi(entry)` implicitly, so the per-target prologue calls it.) `entry` as a **raw linker symbol**
 — the manifest and the declaration would be tied by a string the compiler cannot check, duplicating what
 `@export` already expresses, and the diagnostic would have no span. Looking the function up as
 **`‹source_dir›/‹entry›.al`** — against MOD-1 (a file is a module by path) and MOD-6 (the symbol is mangled
@@ -535,7 +537,7 @@ input. Configuration synthesizes the default `Package` (TOOL-3) with: the **firs
 root module and its directory as the **package root** — so `source_dir` is that directory (submodules
 still resolve by path, MOD-1) and `target_dir` resolves beneath it — with that root file **excluded**
 from module-path scanning, the same exception a manifest file gets (TOOL-13), so it is not also a module
-by its own stem; `kind = executable`, `startup = raw`, `entry = "_start"` (TOOL-12); the artifact base =
+by its own stem; `kind = executable`, `startup = raw`, `entry = "main"` (TOOL-12, TOOL-31); the artifact base =
 the **stem of that first file** (TOOL-11); the host triple; the `debug` profile unless
 `--profile`/`--release` says otherwise. Dependencies cannot be declared in this mode, so no lockfile is
 read or written. Artifacts land under that `target_dir`, or where `-o` says; an implementation MAY use a
@@ -1191,3 +1193,43 @@ shapes.
 **Rejected.** *2. A range is a chain* — it depends on a meaning decision (Grammar §2.6) outside the
 delegation, and the break buys little width. TOOL-28's Rejected option B named `..` among the
 operators it would break after; with this entry no layout breaks there.
+
+### TOOL-31. The entry declaration is `@abi(entry)` without writing it, and `entry` defaults to `"main"`
+*provenance: amends TOOL-12 (the `"_start"` default; its rejected "default `main`" is superseded) and
+FN-12 (the selector was opt-in only); closes the gap of an entry declaration with neither `@abi(entry)`
+nor `@abi(naked)`; restates the default in TOOL-3, TOOL-7 and TOOL-14 · spec: ABI appendix §3.3, §7
+item 3; Manifest appendix §3.1, §3.2, §3.7; Tooling §2.2, §4, §4.1, §7 items 5 and 7; Functions §6.4,
+§10 item 7 · owner decision 2026-12-02, after the decision audit*
+
+**Question.** Under the default `startup = raw` the process starts in the declaration `Target.entry`
+names, default `"_start"`. A program got the per-target prologue — `args`/`env`, the body's result as
+the exit status — only by writing `@abi(entry)` on it, and nothing said what an entry with **no**
+selector was: an ordinary function under the target's convention, which on ELF has no return address
+to return to. Real code shows the gap: every benchmark writes `_start := fn() { … exit(0) }` with no
+selector, and 2612 of the compiler's 3074 test fixtures declare `main := fn`, while none writes
+`@abi(entry)`.
+
+**Decision (owner, 2026-12-02).** **The declaration `Target.entry` names carries `@abi(entry)`
+without writing it** wherever that selector applies — `startup = raw` on a hosted `Machine`, `kind`
+`executable` or `object`, outside `Limit.no_abstractions`. Writing it is allowed; **`@abi(naked)` opts
+out**. **The default `entry` is `"main"`.** So `main := fn() -> i32 { … }` is a complete program whose
+result is the exit status, with no `exit`, and `main := fn() { … }` exits with `0`. The gap closes as
+a diagnostic: on that declaration, a selector that is neither `entry` (written or implicit) nor
+`naked` is a located Semantic diagnostic, in any build where `entry` applies — an explicit calling
+convention, or no `@abi` at all where `@abi(entry)` does not apply (`Machine.Bare`,
+`no_abstractions`). `Container.com` needs nothing new: its default selector is already `naked`.
+
+**Why.** The prologue is a declared, documented per-target fact (ABI appendix §3.3), and the
+declaration it applies to is named in the manifest the package carries, so omitting the selector
+hides nothing (PRIN-3/PRIN-4, I3 via CG-11); the explicit `@abi(entry)` stays expressible. The
+common program — a hosted executable — is the shortest one, and it is written as code already is.
+TOOL-12 rejected the `main` default because under `raw` nothing called `main`; with the implicit
+prologue the platform does. The name is also the one `startup = libc` requires, so the same
+`main := fn() -> i32` serves both modes. On `Machine.Bare` no generic prologue is correct, so the
+compiler does not guess a frame there: it asks for `@abi(naked)`.
+
+**Rejected.** *Keep `@abi(entry)` opt-in* — the unmarked entry stays the common, broken case, and
+the explicit form is noise on every program. *Implicitly `naked` where `entry` does not apply* — an
+entry written as an ordinary function would silently lose its frame; a diagnostic is the honest
+answer. *Keep `"_start"` as the default* — it is a linker convention, not a name the program's
+author chooses, and `libc` already settled on `main`.

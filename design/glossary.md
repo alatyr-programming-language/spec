@@ -109,8 +109,14 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   **user** tryable by its **`from_failure`** constructor (the fourth `Tryable` operation, CF-10), the same-type
   case returning the operand verbatim.
 
+- **Pattern condition (`is`)** (CF-12) — an `if` / `while` condition `e is P`: `if e is P { A } else { B }`
+  is `match e { P => { A }; _ => { B } }`, and `while e is P { A }` is
+  `loop { match e { P => { A }; _ => { break } } }`. `P` must be refutable; its bindings are in scope in `A`
+  only. `is` is a contextual keyword; `e is P` is not an expression and does not combine with
+  `and` / `or` / `not` (Control Flow §4.1, §6). `match` stays the general form.
+
 - **Protocol (comptime form)** — a structural contract by which a language construct works with a type, **not**
-  depending on its name: a condition requires *truthy* (`bool` and types providing `is_true`; numeric scalars are **not** truthy — write `n != 0`), `?` requires *tryable* (`Option`/`Result` and
+  depending on its name: a condition requires *truthy* (`bool` and types providing `is_true`; numeric scalars are **not** truthy — write `n != 0`; a pattern condition `e is P` matches instead, CF-12), `?` requires *tryable* (`Option`/`Result` and
   user-defined), `for`/iteration requires an *iterator* (a `next` yielding an *optional* shape — present/absent, no error payload; ranges/slices/arrays and user-defined),
   the comparison operators and `HashMap` keys require *eq*/*ord*/*hash* (derived structurally over `typeinfo`, overridable; a slice or `str` compares by content, STD-4, and so do `Vec(T)` and `String`, STD-6, and a `HashMap` for `==` only, STD-9), and output targets a *writer* (a byte sink, whose `write` returns the writer's **own** tier-appropriate error — `IoError` for a std stream, `AllocError` for an in-memory buffer; never a protocol-fixed error, STD-2) — STD-1.
   Implemented via predicates/`resolves` (CT-4/CT-6); the prelude supplies the canonical types (CF-8).
@@ -241,6 +247,14 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   integers and only its result is checked against the context type like a literal (`-1 : u8` rejected,
   `-128 : i8` accepted), `unchecked` changing nothing (`unchecked (0 - 1)` is the constant expression `0 - 1`); a floating-point one is evaluated per operation in
   its context's IEEE format (Comptime §1.1; CT-14). Where an immediate is accepted it is an immediate.
+
+- **Slot (of a generic variant constructor)** (CT-15) — the declared type a value fills: a binding's
+  annotation or a field's default, an assignment's place, a parameter or component at a call or
+  constructor, the function's declared result at `return` and at the body's tail — reached through
+  parentheses, a block's tail and the value arms of `if`/`match`. A variant constructor written through
+  an unapplied type-function (`Option.None`) takes its type arguments from it; with no slot, from its
+  arguments; otherwise it is a diagnostic (Comptime §3.3). A parameter typed by a callee type-parameter
+  the call has not written is not a slot, nor is a parameter of an overload set (Functions §1.4).
 
 - **Encodable set** (CG-18) — the values an instruction form encodes in an immediate slot or an
   integer `at(…)` field, given per architecture by the arch table: a signed or unsigned range, a bitmask
@@ -494,13 +508,14 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   **hosted vs freestanding** (a property of `os`). `Os.none` admits only `raw`.
 
 - **Entry point** (TOOL-12; FN-12) — the declaration a process starts in, named by `Target.entry` as
-  an **Alatyr path** (default `"_start"`, the root module's), never as a raw linker symbol: the
+  an **Alatyr path** (default `"main"`, the root module's), never as a raw linker symbol: the
   toolchain derives the symbol that declaration emits (Modules §6.1 / `@export("exact")`) and states
   it to the linker explicitly. Its frame is written either by hand — **`@abi(naked)`**, the applicable form
   on `Os.none`/`Container.com` and under `no_abstractions` — or by the compiler's **per-target entry
   prologue**, `@abi(entry)` (ABI appendix §3.3), which captures the platform's entry state into the
   documented `alatyr_entry_state` static (so `args`/`env` work), calls the body, and terminates the
-  process with its result. Under `startup = libc` neither applies: the platform's start-up calls a
+  process with its result. Wherever `@abi(entry)` applies, the entry declaration carries it **without
+  writing it**, and `@abi(naked)` opts out (TOOL-31). Under `startup = libc` neither applies: the platform's start-up calls a
   function the program supplies by exact name (`main`, or the `subsystem` form on PE).
 
 - **Manifest handle** (TOOL-3; TOOL-15) — the **binding name** of the package's single `Package`

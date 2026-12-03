@@ -204,7 +204,8 @@ value-resolution model; strings remain for exact external/linker names such as
 #### 3.3 Process entry — `@abi(entry)` and the per-target contract
 
 `@abi(entry)` (§3.1; FN-12) is available under **`startup = raw`** (Manifest appendix §3.2) and
-marks the function the process starts in. Its **declared form is portable**: `fn()` or
+marks the function the process starts in; on the declaration `Target.entry` names it is
+implicit (below; TOOL-31). Its **declared form is portable**: `fn()` or
 `fn() -> i32` — no parameters. The platform's entry state is not a parameter list but a
 per-target fact the prologue captures, and the command line and environment are read
 through the library (`args`/`env`, Stdlib appendix §7), so one source form is correct on
@@ -252,6 +253,21 @@ its use is a diagnostic — `@abi(naked)` is the form there:
 - **`Container.com`** (real-mode flat image): the default selector is already `naked`
   (§2(b)); there is no C-level convention to build a frame in.
 
+**The entry's selector is implicit** (TOOL-31). Under `startup = raw` on a hosted
+`Machine`, in a build whose `kind` is `executable` or `object` and outside
+`Limit.no_abstractions` — everywhere `@abi(entry)` is applicable — the declaration
+`Target.entry` names **is** `@abi(entry)` when it carries no `@abi` of its own. So
+`main := fn() -> i32 { … }` is a complete program: the prologue above runs, and the body's
+result is the exit status, with no call to `exit`; `main := fn() { … }` exits with `0`.
+Writing `@abi(entry)` on it is allowed and means the same; **`@abi(naked)` opts out**,
+leaving the frame and the process exit to the body. Where `@abi(entry)` is not applicable —
+`Machine.Bare`, and under `Limit.no_abstractions` — the entry declaration MUST carry
+`@abi(naked)`; on `Container.com` it is `naked` already, by that container's default selector
+(§2(b)). The
+selector is fixed per build, since `Target.entry` and `startup` are per target, and only the
+declaration `Target.entry` names is affected: every other function keeps the target's default
+selector (§2).
+
 **The recorded entry state.** "Record it for `args`/`env`" is a **named static**, not hidden
 state: the prologue stores the captured values into a compiler-emitted `@static` of **three
 pointer-width words** — `argc`, `argv`, `envp` (a word is zero where the container supplies
@@ -273,7 +289,12 @@ allow-list requires every emitted runtime instruction to be one the programmer w
 `fn() -> i32`; **more than one** `@abi(entry)` function reachable in one built artifact; an
 `@abi(entry)` function that `Target.entry` does **not** name; `@abi(entry)` under
 `startup = libc` (the platform's start-up owns the entry, so there is no prologue to emit);
-and `@abi(entry)` in a build whose `kind` is neither `executable` nor `object`.
+`@abi(entry)` in a build whose `kind` is neither `executable` nor `object`; and, spanned
+on the declaration `Target.entry` names in any build where `entry` applies (Manifest
+appendix §3.2), a selector that is neither
+`entry` (written or implicit) nor `naked` — an explicit calling convention, or no `@abi` at
+all on `Machine.Bare` or under `Limit.no_abstractions` other than on `Container.com`, whose
+default selector is `naked` (TOOL-31).
 `Target.entry` (Tooling §2.2) still names which declaration is the entry, and it may equally
 name an `@abi(naked)` one — the selector is about who writes the prologue, not about who is
 the entry.
@@ -570,7 +591,10 @@ A conforming implementation MUST:
    **`@abi(entry)`** as the per-container entry prologue/epilogue of §3.3 — rejecting it
    on `Os.none`, `Container.com`, `startup = libc`, a non-`executable`/`object` build, a
    declaration `Target.entry` does not name, a second such function in one artifact, and
-   any declared form other than `fn()` / `fn() -> i32`; emitting the recorded entry state
+   any declared form other than `fn()` / `fn() -> i32`; applying it **implicitly** to the
+   declaration `Target.entry` names wherever it is applicable, `@abi(naked)` opting out, and
+   rejecting on that declaration any other selector, or none where `@abi(entry)` is not
+   applicable and the default selector is not `naked` (TOOL-31); emitting the recorded entry state
    as the documented `alatyr_entry_state` static only when `args`/`env` are reachable; and
    supporting the `startup = libc` start-up-called function per the §3.3 table — and
    `@abi(value)` per-site selection (Functions §6.2);

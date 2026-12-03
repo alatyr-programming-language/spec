@@ -736,7 +736,10 @@ It is **not applicable** on `Os.none`, `Container.com`, under `startup = libc`, 
 build whose `kind` is neither `executable` nor `object`; `@abi(naked)` is the entry form
 where no platform contract exists. Which declaration *is* the entry is named by the
 manifest's `Target.entry` (Tooling §2.2) — independently of which selector it carries, and
-an `@abi(entry)` function it does not name is ill-formed (ABI appendix §3.3).
+an `@abi(entry)` function it does not name is ill-formed (ABI appendix §3.3). Wherever
+`@abi(entry)` applies, the declaration `Target.entry` names carries it **without writing
+it**, so `main := fn() -> i32 { … }` needs no `exit`; `@abi(naked)` opts out (ABI appendix
+§3.3; TOOL-31).
 
 ---
 
@@ -967,7 +970,8 @@ A conforming implementation MUST:
    `@abi(value)` selecting the calling convention on a function, provide the prelude
    ABI values and accept a user-defined `Abi(...)` value, and support `@abi(naked)` —
    declaring no parameters and no result, rejecting a call to it from Alatyr code and its
-   use as a function value (§6.4) — and `@abi(entry)`; lower a direct call by the callee's declared convention and an indirect
+   use as a function value (§6.4) — and `@abi(entry)`, implicit on the declaration
+   `Target.entry` names wherever it applies (§6.4; TOOL-31); lower a direct call by the callee's declared convention and an indirect
    call through a function value by the target's default convention (§6; ABI appendix
    §3.1, §3.3);
 8. provide comptime-tuple variadics (primary), slice variadics (homogeneous), and

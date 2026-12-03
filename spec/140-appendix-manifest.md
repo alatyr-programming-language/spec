@@ -175,7 +175,7 @@ Target    := struct {
   name          : str       = ""              # selection key for `--target`; optional when there is a single target
   machine       : Machine   = ‹host›          # the platform (above); defaults to the BUILD HOST's variant, whole
   kind          : Kind      = Kind.executable # Tooling §2.2
-  entry         : str       = "_start"        # entry point: an Alatyr PATH to the declaration (§3.2; TOOL-12)
+  entry         : str       = "main"          # entry point: an Alatyr PATH to the declaration (§3.2; TOOL-12, TOOL-31)
   output        : str       = ‹base+affix›    # artifact file name; default = the manifest binding name plus
                                               # the kind×container affix (§3.2); explicit = verbatim (TOOL-11)
   features      : [str]     = []              # opt-in ISA features (§3.7); package feature-aliases expand here
@@ -290,8 +290,8 @@ affix is added and `target_dir` is not consulted for it. Because it names **one*
 `--target` selection) is a **Config diagnostic**.
 
 **The entry point** (TOOL-12). `entry` is an **Alatyr path** to a declaration, resolved
-by the ordinary module rules (Modules §1, §4): the default `"_start"` names the
-declaration `_start` in the **root module** (the manifest file itself, §1), while
+by the ordinary module rules (Modules §1, §4): the default `"main"` names the
+declaration `main` in the **root module** (the manifest file itself, §1), while
 `"boot::start"` names `start` in `‹source_dir›/boot.al`. The **linker symbol** is what
 that declaration emits — its path-derived spelling (Modules §6.1) or the exact name of
 its `@export("…")` (Modules §6.3) — and the toolchain **MUST** pass that symbol to the linker
@@ -300,7 +300,10 @@ naming **no** declaration is a **Codegen-stage diagnostic** raised **before** th
 runs, with the span on this `entry = …` (or, when the whole manifest is synthesized, the
 start of the root source file). `entry` is applicable to `Kind.executable` and
 `Kind.object`; on `static_lib` / `shared_lib` / `source` an explicit value is a Config
-diagnostic.
+diagnostic. The declaration `entry` names carries `@abi(entry)` **without writing it**
+wherever that selector applies, `@abi(naked)` opts out, and where it does not apply
+(`Machine.Bare`, `Limit.no_abstractions`) the entry is written `@abi(naked)`, unless the
+container's default selector is `naked` already (`Container.com`) (ABI appendix §3.3; TOOL-31).
 
 **Start-up files —** `startup`, a field of the hosted `Machine` variants (§3.1; TOOL-12):
 
@@ -512,8 +515,8 @@ Package := struct {                            # the manifest type — one value
 
 **Every field defaults** — the manifest is optional (TOOL-3): an omitted `version` → `"0.1.0"`,
 and an omitted/empty `targets` → a single target for the **build host** — its whole
-`Machine` variant, with `kind = executable`, `entry = "_start"` and `startup = raw`
-(TOOL-12/TOOL-18) — so a trivial program needs no `Package` at all. An *explicit* `targets`
+`Machine` variant, with `kind = executable`, `entry = "main"` and `startup = raw`
+(TOOL-12/TOOL-18/TOOL-31) — so a trivial program needs no `Package` at all. An *explicit* `targets`
 is what a reproducible / cross build states (or `--target`); the host default is a developer
 convenience that makes an unconfigured build host-dependent. There is
 **no** `Package.name`: the source-visible handle is the binding name (`‹name›.*`), and
