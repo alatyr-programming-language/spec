@@ -61,7 +61,8 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   it, never through `panic` — a library-defined numeric type's overflow or division by zero, and a library container's
   bounds check (`Vec` indexing, the arena's `get`), so `xs[10]` fails alike for an array and a
   `Vec`; `clamp` with `lo > hi`; and, in every mode, an `@alloc` that cannot allocate, and `free` / `clear` /
-  `truncate` on a `Vec` of an owning `T` still holding an element they would discard (STD-11). `panic` is the failure of
+  `truncate` on a `Vec` of an owning `T` still holding an element they would discard (STD-11), and `push` / `push_str` /
+  `HashMap`'s `insert` and `replace` that cannot grow (STD-13). `panic` is the failure of
   ordinary library logic (an explicit assertion, `unwrap` on `None`).
 
 - **Raw union / member payload / definitely active** (TYP-11) — a **raw union** is an
@@ -479,7 +480,9 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   out-of-range or mid-code-point index fails through `trap()` like an array index, CG-13);
   `==`/`<` compare its bytes, not the view (STD-4). `String` is the
   **alloc-tier growable owned** UTF-8 buffer (Stdlib §6) — the counterpart that *grows*; `str` is a borrowed view.
-  `String`, like `Vec(T)`, is **`@owning`** (non-copyable, released by `free`; MEM-12).
+  `String`, like `Vec(T)`, is **`@owning`** (non-copyable, released by `free`; MEM-12). Its growth
+  (`push`/`push_str`, like `Vec`'s `push` and `HashMap`'s `insert`) returns nothing and traps on allocation
+  failure; the `try_` sibling returns `Result(…, AllocError)` (STD-13).
   `==`/`<` over `String` compare its text too, never its buffer address (STD-6).
 
 - **Range** — the value `a..b` (**half-open**, `a ≤ x < b`) or `a..=b` (**inclusive**); used in

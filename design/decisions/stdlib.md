@@ -85,7 +85,8 @@ tier is available on a freestanding target with an allocator, where the std tier
 `IoError`) **does not exist**. A buffer-satisfiable `Writer` whose error is `IoError`
 therefore makes an alloc-tier API reference a std-tier type: a **tier inversion** the
 base < alloc < std ordering forbids, and a self-contradiction with the spec's own
-`String` growth operations (already `-> Result(_, AllocError)`).
+`String` growth operations (then `-> Result(_, AllocError)`; since STD-13 the common ones trap and
+their `try_` siblings return that `Result`).
 
 The fix makes **the error follow the writer, not the protocol**: `write` returns
 `Result(usize, E)` where `E` is the implementer's own error type, constrained to the
@@ -323,8 +324,8 @@ form is **`format(stdout, t, args…)`**, which already returns `Result(usize, I
 no `try_print` (PRIN-1: it would only save a name). The trap is `trap()` in every mode, not
 `panic`, because it is the `@alloc` exhaustion case: the call has no value to carry the failure,
 so `unchecked` has nothing to fall back to (CG-13, Stdlib §4.1). It has the shape the owner gave
-growth failure the same day (`push` traps when the allocator cannot supply storage, and a
-`try_` sibling returns the failure): the common form traps, and the fallible form returns
+growth failure the same day (STD-13: `push` traps when the allocator cannot supply storage,
+and a `try_` sibling returns the failure): the common form traps, and the fallible form returns
 `Result`. `println` is not part of the v1 surface, and none is added.
 
 **Why.** Under SYN-9 and Functions §3.3, `print` with a result made the first program anyone
@@ -457,7 +458,7 @@ surface (`at`'s check; the `ptr`/`ptr(mut)` pair) and are not part of the owner'
 whether `Vec(T)` of an owning `T` is itself owning and how it is released (decided afterwards by
 MEM-12: `Vec(T)` is `@owning` for every `T`, released by `free`; what `free`, `clear` and
 `truncate` do with owning elements still held was spec#107, decided by STD-11: they trap unless the
-elements are drained), `push`'s failure path
+elements are drained), `try_push`'s failure path (since STD-13; `push` traps)
 for a moved-in element, and the owning case of `get`/`iter` (`clear`/`truncate` decided by STD-11) and of
 `==`/`<`/`hash` (STD-6's arm calls `T`'s relation, whose operands are `in`) — spec#96, the
 comparison decided by MEM-13 (spec#106: the relations borrow an owning operand); a
@@ -563,3 +564,82 @@ prelude's `Vec` makes, so the prelude's `Vec` is not a special case.
 **Rejected.** *A compiler-private decision inside the prelude* (as for spec#55, STD-8, where the
 compiler-provided prelude supplies the owning-container arm) — it would make `Vec` a special case an author's own collection
 cannot express.
+
+### STD-13. Growth traps on allocation failure; `try_push` / `try_push_str` / `try_insert` return it; `HashMap.replace` returns the displaced value
+*provenance: refines STD-1 (the appendix's v1 operation sets: adds `try_push`, `try_push_str`,
+`try_insert` and `HashMap`'s `replace`) and the appendix's "a fallible operation returns `Result`"
+rule; refines CG-13 (another every-mode `trap()`, beside `@alloc`'s, STD-11's and STD-7's) · spec:
+Stdlib appendix §3, §6, §8; Stdlib §4.1 · owner decision 2026-12-02, after the decision audit;
+`insert`'s result and `replace` 2026-12-03*
+
+**Question.** `Vec.push`, `String.push` / `push_str` and `HashMap.insert` returned
+`Result(…, AllocError)`, so every growth step was a `Result` the caller had to consume. Real code does
+not handle it. On compiler `6311104c`, `compiler/test/` binds 125 `push` / `push_str` results with `:=`, as in
+`test/ambient_push_loop.al:21`, `p := v.push(i)`, where `p` is never read, and 47 `.push(…)` / `::push(…)` calls across
+the tree end in `.expect(…)`; the benchmarks write `a.push(px).expect("image arena")`
+(`benchmarks/06_blur/blur.al:40`). No `HashMap` `insert` in `compiler/test/` reads its result: each
+ends in `.expect("…")` or binds a name it never reads (`test/issue1302_container_elem_enum.al:102`,
+`q0 := hashmap::insert(…)`). The result says nothing the program acts on, and allocation exhaustion
+through `@alloc` already traps (Stdlib appendix §5.2.1; CG-13).
+
+**Decision (owner, 2026-12-02; `insert` and `replace`, 2026-12-03).**
+- **`push`, `push_str` and `insert` fail through `trap()` when the allocator cannot supply the
+  storage they grow into, and return nothing.** `insert` is the common case, written as a
+  statement; a caller who wants the old value reads it first (`get` / `remove`).
+- **`HashMap` gains `replace(k, v)` → `Option(V)`**: it stores `v` and returns the value it
+  displaced, `None` when `k` was new, and traps on allocation failure like `insert`. The name is
+  `replace`, not `swap`: `swap` reads as exchanging two places. It matches `Vec`'s
+  `replace(i, x)` → `T` (STD-10), which also stores a value and hands back the one it displaced.
+- **The fallible siblings `try_push`, `try_push_str` and `try_insert`** take the same arguments and
+  return `Result(…, AllocError)`; `try_insert` is the fallible form of both `insert` and `replace`
+  and returns the old value.
+
+**Derived (not the owner's wording).** `try_push` / `try_push_str` keep the old success type,
+`Result(usize, AllocError)` with the new length (no unit type), and `try_insert` keeps
+`Result(Option(V), AllocError)`, its `Ok` arm the value it replaced. The trap is made in **every**
+verification mode — `unchecked` does not drop it, as it does not drop `@alloc`'s: it is a defined
+failure of the allocation, not a check of the program. Every other fallible operation of the
+appendix still returns `Result`.
+
+**Consequence: `insert` over an owning `V` is ill-formed.** An `insert` over a key already present
+drops the value it replaces. For an owning `V` that would silently release an owning value the
+source does not name, which the existing rules forbid (Memory §5.9 and MEM-2: an owning value is
+consumed exactly once, by a release or transfer the source writes; I11, which that linearity rule
+serves; the reason STD-11 traps rather than drop a held element). So `insert` on a `HashMap(K, V)`
+whose `V` is owning is ill-formed, with a located Semantic diagnostic at the call pointing to
+`replace(k, v)`, which hands the displaced value to the caller. This follows from those rules and is
+not a separate decision.
+
+**Real code under the decision.**
+```alatyr
+a.push(px).expect("image arena")    # benchmarks/06_blur/blur.al:40, before
+a.push(px)                          # after
+
+p := v.push(i)                      # test/ambient_push_loop.al:21, before (p never read)
+v.push(i)                           # after
+
+alloc::hashmap::insert(str, u64, ptr(m), ar, k1, 11).expect("insert k1")   # test/hashmap_str_key.al:64, before
+alloc::hashmap::insert(str, u64, ptr(m), ar, k1, 11)                       # after
+```
+`test/hashmap_str_key.al:73` overwrites a key with `insert(…, k2, 23).expect("overwrite via k2")`
+and then checks the stored value with `get`; it stays an `insert`. A caller that does want the old
+value writes `old := m.replace(k, v)` and consumes `old` — for an owning `V`, the one trapping way to
+store at all (`try_insert` is the fallible one): over a `HashMap(u64, String)`, `old := m.replace(k, s)`, then the displaced `String`, if
+any, is released with `free` or transferred like any owning value.
+
+**Why.** Allocation failure is what a program at this tier cannot act on in the common case, and the
+language already treats it as a trap at `@alloc` (I11: the failure is defined and observed, never an
+unchecked state). Making the common call return nothing removes the ceremony from every growth site
+(PRIN-4: the trap is declared in the appendix and visible in the package's library). The program that
+can act on exhaustion — a bounded arena, a fallback — writes `try_`, so the recoverable form stays
+expressible (I1, CG-11). Splitting `insert` from `replace` keeps the common statement free of a
+result nobody reads, and gives the rarer "give me the old value" its own name rather than a result
+every caller must discard.
+
+**Rejected.** *Keep `Result` on the common call* — the measured code shows it is consumed by `expect` or
+discarded. *A `panic` instead of a trap* — allocation exhaustion is a trap everywhere else (CG-13): one
+mechanism for one class of failure. *Drop the fallible form* — a program with a bounded allocator would lose
+the only way to observe exhaustion. *`insert` returns the replaced `Option(V)`* — no `insert` in
+`compiler/test/` reads its result, and every call that ends a function with no result would be
+written `_ := m.insert(k, v)` (Functions §3.3); the one-step exchange is `replace`. *The name `swap`*
+— it reads as exchanging two places, as `Vec`'s `swap(i, j)` does.

@@ -125,7 +125,9 @@ and **deferred (additive) growth**.
   (`scoped` `at_ptr`/`at_mut`), never read by value or overwritten (STD-10; `Vec(T)` and `String` themselves are `@owning`, released by `free`, MEM-12; the rest of the owning
   case is spec#96, #126, #128; `free`/`clear`/`truncate` over an owning element trap unless the
   vector is drained, STD-11, a check guarded at comptime by `typeinfo(T).owning`, so absent for a non-owning `T`, STD-12;
-  a store through a pointer to an owning place spec#97).
+  a store through a pointer to an owning place spec#97); `push`/`push_str`/`insert` return nothing and trap on
+  allocation failure (`insert` ill-formed over an owning `V`), `HashMap`'s `replace` traps likewise and returns
+  the displaced `Option(V)`, their `try_` siblings return `Result(…, AllocError)` (STD-13).
 - `[x]` **13. Tooling.** Manifest schema (configuration→build-plan), CLI, diagnostics (stage+span),
   cross-toolchain + reproducible builds (TOOL-1), the `@test` construct + `alatyr test` runner (TOOL-5),
   per-module compilation + the output-neutral content-addressable cache / incremental build (TOOL-6).

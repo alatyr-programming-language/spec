@@ -69,6 +69,23 @@ function of the source. This is an owner decision (2026-12-02). `AGENTS.md` and
 `CONTRIBUTING.md` record it as the one exception to the standing delegation's "no width-dependent
 alternative beyond list wrapping".
 
+**Normative — `push`, `push_str` and `insert` trap on allocation failure and return nothing;
+`HashMap` gains `replace(k, v)` → `Option(V)`; `try_push`, `try_push_str` and `try_insert` return
+the failure (Stdlib appendix §3, §6, §8; Stdlib §4.1; STD-13, CG-13).** The growing mutators
+returned `Result(…, AllocError)`, which real code consumed with `.expect` or bound to a name it never
+read. `Vec.push`, `String.push` / `push_str` and `HashMap.insert` now fail through `trap()` when the
+allocator cannot supply storage, in every verification mode, as `@alloc` exhaustion does, and return
+nothing. The new `HashMap.replace(k, v)` stores `v` and returns the displaced value (`None` for a
+new key), trapping likewise. The fallible siblings take the same arguments and return the failure:
+`try_push` / `try_push_str` → `Result(usize, AllocError)` (the new length), `try_insert` →
+`Result(Option(V), AllocError)` (the replaced value; the fallible form of both `insert` and
+`replace`). Because `insert` drops the value it replaces, `insert` on a `HashMap` whose `V` is owning
+is ill-formed (a located Semantic diagnostic pointing to `replace`), by the existing rule that an
+owning value is never released unnamed (Memory §5.9; MEM-2, STD-11). Rejected: keeping `Result` on
+the common call; a `panic`; dropping the fallible form; `insert` returning the replaced
+`Option(V)`; the name `swap`. (Owner decision, 2026-12-02; `insert`'s result and `replace`,
+2026-12-03.)
+
 **Normative — revision 1.13.0's MEM-15 and FN-17 are superseded; 1.13.0 is not to be pinned or
 targeted.** Together they made the library's main ambient-allocator idiom,
 `alloc::with(ar) { v := vec::with_capacity(u32, n) }`, ill-formed: the library constructors take a
