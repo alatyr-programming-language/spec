@@ -61,10 +61,12 @@ plainly in the text, that is itself a gap worth recording.
   except the two kinds of gap the next item lets a contributor settle.
 - **Who decides.** A change to what a program means, or to whether it is well-formed, is
   the owner's (the project lead's) language decision: file it with options and a
-  recommendation. By a standing rule, the *standing delegation* (2026-11-08), **formatter-layout gaps** (Tooling §4.3
-  — one canonical shape per construct, no width-dependent alternative beyond list
-  wrapping) and **purely editorial inconsistencies** (stale names, wrong citations) are
-  settled by the contributor, recorded as usual, and listed to the owner afterwards.
+  recommendation. By a standing rule, the *standing delegation* (2026-11-08),
+  **formatter-layout gaps** (Tooling §4.3 — one canonical shape per construct, no
+  width-dependent alternative beyond list wrapping, save the owner's one exception: a
+  value-`if` or `match` whose every branch is a single expression is on one line when it
+  fits, TOOL-23/TOOL-24) and **purely editorial inconsistencies** (stale names, wrong
+  citations) are settled by the contributor, recorded as usual, and listed to the owner afterwards.
   Layout that would change meaning or well-formedness is not layout, and a layout rule
   already recorded is not a gap. `AGENTS.md` has the full rule.
 - **Latent gaps.** A gap found by reading — in review, or while writing a decision — that
