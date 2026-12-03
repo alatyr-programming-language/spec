@@ -30,7 +30,9 @@ and **deferred (additive) growth**.
   closures (FN-6), copy/move+linearity (MEM-2); a value-expression in a read-only `ptr(R)` receiver slot gets a
   caller-owned temporary to the end of the full expression, and a field, tuple component or array index of a
   value-expression is a value-expression, so `f().x = 1` is ill-formed (MEM-11); an owning value-expression there gets no temporary and the call is
-  ill-formed, and `Vec(T)` and `String` are `@owning`, released by an explicit `free` (MEM-12; over an owning element `free`/`clear`/`truncate` trap unless drained, STD-11;
+  ill-formed, and `Vec(T)`, `String` and `HashMap(K, V)` are `@owning(Mechanism.region)` over a `ptr(mut Arena)` only:
+  non-copyable, dropped without `free` unless a type argument is owning, and then released by an explicit `free`
+  (MEM-12, MEM-16; over an owning element `free`/`clear`/`truncate` trap unless drained, STD-11;
   `for x in v` borrows `v`, CF-11); the comparison relations borrow an
   owning operand (MEM-13; open: spec#126, #128); a static closure's capture slots are immutable, so a capture is
   read-only in the closure body (MEM-14); an allocator parameter is an `in` `ptr(mut X)` with `X` the
@@ -122,7 +124,7 @@ and **deferred (additive) growth**.
   returns nothing and traps in every mode on a failed write, its fallible form being `format(stdout, …)`, and a
   hole renders integers, `bool`, `char`, `str` and floats (shortest round-trip), any other type a comptime error
   (STD-7); `Vec(T)` admits an owning `T`, whose element is exchanged (`replace`/`swap`) or lent
-  (`scoped` `at_ptr`/`at_mut`), never read by value or overwritten (STD-10; `Vec(T)` and `String` themselves are `@owning`, released by `free`, MEM-12; the rest of the owning
+  (`scoped` `at_ptr`/`at_mut`), never read by value or overwritten (STD-10; `Vec(T)`, `String` and `HashMap(K, V)` themselves are `@owning(Mechanism.region)`: dropped without `free` unless a type argument is owning, and then released by `free`, MEM-12, MEM-16; the rest of the owning
   case is spec#96, #126, #128; `free`/`clear`/`truncate` over an owning element trap unless the
   vector is drained, STD-11, a check guarded at comptime by `typeinfo(T).owning`, so absent for a non-owning `T`, STD-12;
   a store through a pointer to an owning place spec#97); `push`/`push_str`/`insert` return nothing and trap on
@@ -194,7 +196,9 @@ verification mode (`decisions/codegen.md`) — are articulated in `decisions/`.
   **Allocator providers:** v1 has the **`arena`** provider surface only (region mechanism, §5.2.1/MEM-3);
   **`gen`/`manual`/`system` are additive** (surfaces specified when first built). There is **no package-wide
   `allocator` manifest field in v1** (deferred/additive — no zero-config default provider; `arena_over` needs a
-  caller buffer); allocation is **per-site `@alloc(value)`** on every target.
+  caller buffer); allocation is **per-site `@alloc(value)`** on every target. The alloc-tier containers are
+  over a `ptr(mut Arena)` only in v1; **allocator-generic containers** (`Vec(T, A)`) and **further
+  `@owning(Mechanism.…)` arguments** (other mechanisms' droppable values) are additive (MEM-16).
   A **place-returning index operation** (`index_ptr`) for a library aggregate, which would make `a[i].f = x`
   expressible in place — it needs its own rule for the pointer across a reallocation (OP-8).
   Cache fingerprints (TOOL-4). **Vendoring** — a vendored `DepSource` surface, its lockfile check, its place

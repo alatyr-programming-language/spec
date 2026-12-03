@@ -60,8 +60,9 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   instruction (`ud2` / `brk #0` / `udf #0` / `ebreak`) is written directly (CG-12). A library check that mirrors the built-in family fails through
   it, never through `panic` — a library-defined numeric type's overflow or division by zero, and a library container's
   bounds check (`Vec` indexing, the arena's `get`), so `xs[10]` fails alike for an array and a
-  `Vec`; `clamp` with `lo > hi`; and, in every mode, an `@alloc` that cannot allocate, and `free` / `clear` /
-  `truncate` on a `Vec` of an owning `T` still holding an element they would discard (STD-11), and `push` / `push_str` /
+  `Vec`; `clamp` with `lo > hi`; and, in every mode, an `@alloc` that cannot allocate, `free` / `clear` /
+  `truncate` on a `Vec` of an owning `T` still holding an element they would discard (STD-11), `free` / `clear` on a
+  `HashMap` with an owning key or value type still holding an entry (MEM-16), `push` / `push_str` /
   `HashMap`'s `insert` and `replace` that cannot grow (STD-13), and `print` whose write fails (STD-7). `panic` is the failure of
   ordinary library logic (an explicit assertion, `unwrap` on `None`).
 
@@ -441,16 +442,21 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   object or an exclusive right over storage (an arena's right to allocate and reclaim, MEM-2).
   A type is owning iff it carries the **`@owning`** marker or is an aggregate transitively
   containing an owning field (contagion); a bare pointer/handle is **not** owning (MEM-2). The
-  prelude's `Arena`, `Vec(T)` and `String` are owning (MEM-3, MEM-12). Non-copyable; passed (move, the source is invalidated); a borrow via `ptr` does not consume.
+  prelude's `Arena`, `Vec(T)`, `String` and `HashMap(K, V)` are owning (MEM-3, MEM-12, MEM-16). Non-copyable; passed (move, the source is invalidated); a borrow via `ptr` does not consume.
+  **Region-owning** (MEM-16): a type declared `@owning(Mechanism.region)` none of whose type arguments is owning, or an
+  aggregate whose owning fields are all region-owning — it owns only region storage, carries no finalize obligation and may
+  be dropped unconsumed (`String`, `Vec(u8)`). Every other owning type is **strictly owning**: consumed exactly once
+  (`Arena`, `Vec(Fd)`, `Vec(String)`).
 
 - **Move / consume** (*move*) — transfer of ownership; the source becomes invalid. Only for
   owning values (for copyable ones — a copy). An owning value is consumed by being passed to
   an **`in`** parameter, returned, or used to fill an `out`; `in out` / `ptr` borrow,
   not consume (MEM-2).
 
-- **Linearity (strict)** — an owning value must be consumed/passed exactly once on each
+- **Linearity (strict)** — a strictly owning value must be consumed/passed exactly once on each
   path of normal exit (catches double-free, use-after-free and leaks). `defer` consumes on all
-  exits. `forget(x)` — an explicit valve for a deliberate leak.
+  exits. `forget(x)` — an explicit valve for a deliberate leak. A region-owning value is consumed at
+  most once and may be dropped (MEM-16).
 
 — *Configuration (CT-10):*
 
@@ -480,7 +486,8 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   out-of-range or mid-code-point index fails through `trap()` like an array index, CG-13);
   `==`/`<` compare its bytes, not the view (STD-4). `String` is the
   **alloc-tier growable owned** UTF-8 buffer (Stdlib §6) — the counterpart that *grows*; `str` is a borrowed view.
-  `String`, like `Vec(T)`, is **`@owning`** (non-copyable, released by `free`; MEM-12). Its growth
+  `String`, like `Vec(T)`, is **`@owning(Mechanism.region)`** (non-copyable; MEM-12) and always region-owning, so it
+  may be dropped without `free`, its buffer returning when the arena closes (MEM-16). Its growth
   (`push`/`push_str`, like `Vec`'s `push` and `HashMap`'s `insert`) returns nothing and traps on allocation
   failure; the `try_` sibling returns `Result(…, AllocError)` (STD-13).
   `==`/`<` over `String` compare its text too, never its buffer address (STD-6).
