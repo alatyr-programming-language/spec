@@ -615,7 +615,8 @@ immediately after an opening `{` or before a closing `}`.
   (`-x`, `not p`); `..` in a range carries **no** surrounding space.
 - A block `{` sits on the **same line** as its header (`if`, `while`, `for`, `match`, a `fn`
   value, a `struct`/`enum`), preceded by **one** space; the matching `}` is on **its own
-  line** at the header's indent. An **empty** block is `{}` (no inner space).
+  line** at the header's indent, except in a value-`if` or `match` laid out on one line
+  (§4.3.3). An **empty** block is `{}` (no inner space).
 - `match` arms are `pattern => body`, one space on each side of `=>`.
 - A **pattern condition** (Control Flow §4.1; CF-12) is `if e is P {` / `while e is P {`, one
   space on each side of `is`, and its pattern is spaced as a `match` arm's pattern; the rest of
@@ -673,13 +674,52 @@ and of the construct's content (never of the input's original line breaks):
   `fmt` **never** breaks a line at `..` or `..=` (TOOL-30). A range that overflows is laid
   out by wrapping a construct around it or a construct inside one of its bounds, each by its
   own rule; a line that still overflows stays over the width.
-- A **`match` arm list** is **always** wrapped, whether or not it would fit on one line: **each
-  arm on its own line**, indented one level beyond the `match` line, the closing `}` at the
-  `match`'s indent. There is **no** one-line canonical `match` (TOOL-23): a source `match`
-  written on one line, its arms separated by `;` (Grammar §2.6), is laid out wrapped. No `;`
-  separates arms in a canonical arm list: every `;` between two arms, or after the last arm,
-  is dropped, two arms the source put on one line are put on separate lines, and blank lines
-  between arms follow §4.3.1; a `;` inside an arm body follows the rules of its own construct.
+- A **one-line-eligible** value-`if` or `match` (below) is written on one line when it fits,
+  like any other construct, and in its wrapped form otherwise (TOOL-23, TOOL-24); every other
+  `match` arm list and value-`if` is **always** wrapped.
+  - A **value-`if`** is, for layout, the outermost `if-expr` of a chain (its `else if` links
+    take its layout) whose chain ends in an `else` block (Grammar §3.7) and that does not
+    stand as a non-final statement of a block — for example the value of a binding (Grammar
+    §3.2), an argument or operand (Grammar §3.4), a `return` value, an arm body or a block's
+    final element (Grammar §3.1). The test is syntactic, so `fmt` needs no types; an `if` that
+    is a non-final statement keeps the block layout of §4.3.2. A value-`if` is
+    one-line-eligible when each of its branch blocks, through every `else if` link, holds
+    exactly one element, that element is an expression, and that expression is not always
+    multi-line.
+  - A **`match`**, in any position, is one-line-eligible when every arm is a `match-arm` (no
+    `comptime for` arm template), every arm body is an `expr` or a `block` holding exactly one
+    element that is an expression (`=> { true }`, Grammar §3.7), and no such expression is
+    always multi-line. An arm body keeps the form it was written in: `fmt` neither adds nor
+    drops its braces.
+  - Neither is one-line-eligible when a comment stands between its first and last token.
+  - A branch block of a one-line-eligible value-`if`, and an arm-body block of a
+    one-line-eligible `match`, follows the construct's shape: in the one-line form its `}`
+    stands on that line; in the wrapped form it is laid out as any block (§4.3.2), so
+    `Some(v) => { true }` becomes `Some(v) => {`, `true` and `}` on three lines. Its
+    branch and arm-body blocks therefore do not make a one-line-eligible construct always
+    multi-line; it is always multi-line only when its condition or scrutinee is.
+  - Its **one-line form** is the single-line spacing of §4.3.2 with these braces: a value-`if`
+    is `if c { a } else { b }`, an `else if` link continuing on the same line
+    (`if c1 { a } else if c2 { b } else { d }`), one space just inside each branch's `{` and
+    `}`. A `match` is `match x { p1 => e1; p2 => e2 }`, its arms in source order separated by
+    `; ` (Grammar §2.6, the only arm separator on one line), one space just inside its `{` and
+    `}`, and no `;` after the last arm. An OR-pattern stays on its arm's line
+    (`A | B => 1`).
+  - **Fits** has the meaning of the rest of this section: the decision is made at the
+    outermost construct that makes the line fit, so a list holding a one-line-eligible
+    construct wraps first when that alone makes the line fit, and the construct stays on one
+    line on its element's line. A trailing comment after the construct's last token is not
+    counted in the width; it does not keep the construct on one line when it does not fit, and
+    does not wrap it when it does (§4.3.4). Where a comment suppresses the re-wrapping of a
+    construct enclosing the eligible one (§4.3.4), the eligible construct is laid out by the same
+    width test on the line as the suppression keeps it.
+- The **wrapped form** of a `match` arm list has **each arm on its own line**, indented one level
+  beyond the `match` line, the closing `}` at the `match`'s indent. A source `match` written on
+  one line, its arms separated by `;` (Grammar §2.6), that is not laid out on one line is laid
+  out this way. No `;` separates arms in a wrapped arm list: every `;` between two arms, or
+  after the last arm, is dropped, two arms the source put on one line are put on separate
+  lines, and blank lines between arms follow §4.3.1; a `;` inside an arm body follows the rules
+  of its own construct.
   Arms are separated by the newline alone, so **no** arm takes a comma: an arm whose body is an
   `expr` ends with that expression, and an arm whose body is a `block` ends with its `}` (a
   comma after an arm is a Parse diagnostic, Grammar §3.7; SYN-8). An **OR-pattern**
@@ -687,34 +727,33 @@ and of the construct's content (never of the input's original line breaks):
   further level, the `|` beginning the continuation line, with `=>` and the body following
   the last alternative. An arm **body** that still overflows wraps by its own construct's
   rule; it is never moved onto the pattern's line or split from its `=>`.
-- A **`comptime for` arm template** inside a `match` arm list (Grammar §3.5; CT-9) wraps as
+- A **`comptime for` arm template** inside a `match` arm list (Grammar §3.7; CT-9) wraps as
   a block: `comptime for x in ‹collection› {` on the arm line, its **arm** bodies one level
   deeper by the arm rule above, and `}` at the template's indent. It is never collapsed to
   one line, even if it would fit — a template and a plain arm are visually distinct because
   they mean different things.
-- A **value-`if`** (`if c { a } else { b }` in expression position, Grammar §3.4) is
-  **always** wrapped, whether or not it would fit on one line (TOOL-24): the condition on the
-  `if` line and **each branch's block brace-delimited on its own lines**, one level deeper,
-  `else` on the line closing the previous branch (`} else {`) — the same shape a
-  statement-position `if` has (§4.3.2), so an `if` has one layout wherever it stands. A trailing
-  `else if` chain continues at the same indent (`} else if c2 {`), never nesting one level per
-  link. A source value-`if` written on one line is laid out this way; there is **no** one-line
-  canonical value-`if`.
+- The **wrapped form** of a value-`if` has the condition on the `if` line and **each branch's
+  block brace-delimited on its own lines**, one level deeper, `else` on the line closing the
+  previous branch (`} else {`) — the same shape a statement-position `if` has (§4.3.2). A
+  trailing `else if` chain continues at the same indent (`} else if c2 {`), never nesting one
+  level per link. A source value-`if` written on one line that is not laid out on one line is
+  laid out this way.
 - A **pattern condition** `e is P` (Control Flow §4.1; CF-12) is never broken at `is`: an
   `if` or `while` header that overflows wraps inside its scrutinee or its pattern, each by its
   own construct's rule (a pattern's argument list as a constructor's fields), and an OR-pattern
   that still overflows breaks **before** each `|` at one further level, as in a `match` arm,
   with the block's `{` following the last alternative.
-- A construct is **always multi-line** when its canonical layout has a line break whatever
-  the width: a `match` arm list, a `comptime for` arm template and a value-`if` (above), a
-  non-empty block — the body of a `fn` value included — whose `}` stands on its own line
-  (§4.3.2), and any expression that contains one of these. A **list** of the first bullet (call
-  arguments, array/list literal, struct/enum constructor fields, parameters) with an always
-  multi-line element is **always** wrapped, one element per line with the trailing comma, as if
-  it overflowed (TOOL-25): the multi-line element opens on its own line at the element indent
-  and continues by its own construct's rule, and the closing `)` / `]` stands on its own line
-  after it. A **binary-operator chain** with an always multi-line operand likewise breaks after
-  each operator, and a **member chain** with an always multi-line receiver or link breaks
+- A construct is **always multi-line** when its canonical layout has a line break whatever the
+  width: a `match` arm list or a value-`if` that is not one-line-eligible, a `comptime for` arm
+  template (above), a non-empty block — the body of a `fn` value included — whose `}` stands on
+  its own line (§4.3.2), which a branch or arm-body block of a one-line-eligible construct is
+  not (above), and any expression that contains one of these. A **list** of the first bullet
+  (call arguments, array/list literal, struct/enum constructor fields, parameters) with an
+  always multi-line element is **always** wrapped, one element per line with the trailing comma,
+  as if it overflowed (TOOL-25): the multi-line element opens on its own line at the element
+  indent and continues by its own construct's rule, and the closing `)` / `]` stands on its own
+  line after it. A **binary-operator chain** with an always multi-line operand likewise breaks
+  after each operator, and a **member chain** with an always multi-line receiver or link breaks
   before each `.` (TOOL-29). Such a list or chain is itself always multi-line, so the rule
   applies again to the list or chain around it.
 - Wrapping is applied at the **outermost** construct that makes the line fit; an inner
@@ -730,15 +769,19 @@ from the code by **one** space. `fmt` never deletes, merges, or rewrites the **c
 comment (only its surrounding indentation/whitespace is normalized). A comment **suppresses**
 re-wrapping of the line it trails (the line is kept as the author wrote it modulo the spacing
 rules) so a deliberately-laid-out, commented line is not reflowed. A comment does **not** keep
-on one line a construct that is always multi-line (§4.3.3): a `match` arm list or a `comptime
-for` arm template (whether the line holds the whole list or only some of its arms, those are
-always wrapped one arm per line with no `;` between arms, TOOL-23), a value-`if` (TOOL-24), a
-non-empty block, and a list, operator chain or member chain holding any of these (TOOL-25,
-TOOL-29); the suppression still applies to every construct on the line that is not always
-multi-line. When `fmt` so lays out one commented source line as several output lines, the
-comment **trails the first** of them, separated by one space (TOOL-26):
-`y := match x { A => 1; B => 2 }  # why` becomes `y := match x { # why` followed by the arms, and a
-line holding only some arms (`A => 1; B => 2  # why`) keeps the comment on the line of its first arm.
+on one line a construct that is always multi-line (§4.3.3): a `match` arm list that is not
+one-line-eligible or a `comptime for` arm template (whether the line holds the whole list or
+only some of its arms, those are wrapped one arm per line with no `;` between arms, TOOL-23), a
+value-`if` that is not one-line-eligible (TOOL-24), a non-empty block, and a list, operator chain
+or member chain holding any of these (TOOL-25, TOOL-29). A trailing comment is not measured in
+the width of a one-line-eligible value-`if` or `match`, which is laid out by §4.3.3's width test
+on the line as any suppression keeps it; a comment between such a construct's first and last
+token makes it not one-line-eligible. The suppression still applies to every other construct on
+the line. When `fmt` so lays out one commented source line as several output lines, the comment
+**trails the first** of them, separated by one space (TOOL-26):
+`y := match x { A => { f(); 1 }; B => 2 }  # why` becomes `y := match x { # why` followed by the
+arms, and a line holding only some arms (`A => { f(); 1 }; B => 2  # why`) keeps the comment on
+the line of its first arm.
 
 ---
 

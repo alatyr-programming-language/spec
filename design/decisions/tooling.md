@@ -53,10 +53,12 @@ specification's to fix, not the formatter's: with the rule absent, an implementa
 one, which is a formatter deciding language surface. The arm rule is arm-per-line with **no** comma
 after any arm, expression or block — the newline is the arm separator (Grammar §2.6), and a comma
 there is a Parse diagnostic (SYN-8; superseded: the trailing comma on expression arms this extension
-first gave contradicted the grammar); a `match` is always wrapped, with no one-line form (TOOL-23);
+first gave contradicted the grammar); a `match` whose arms are all single expressions is on one
+line when it fits, and every other `match` is always wrapped (TOOL-23);
 an OR-pattern breaks before each `|`; the template stays a block even when it would fit, because a
 template and a plain arm mean different things; and an expression `if` reuses the statement `if`
-layout, always, with no one-line form (TOOL-24), so no construct has two shapes; a list or
+layout unless its branches are all single expressions and it fits on one line (TOOL-24) — together
+the owner's one exception to "no construct has two shapes" beyond list wrapping; a list or
 operator chain holding an element that is always multi-line is itself always wrapped (TOOL-25); an
 overflowing binary-operator chain breaks after each operator, never before it (TOOL-28); an overflowing
 member chain breaks before each `.` (TOOL-29); and a line is never broken at a range's `..` or
@@ -912,9 +914,10 @@ Putting it on the footing of the debug-only overrides, which a package's *succes
 — that still lets the artifact differ, and a flag whose purpose is to *describe* the build has no reason to
 alter it at all.
 
-### TOOL-23. `fmt` lays out a `match` wrapped, one arm per line, always — spec#35
+### TOOL-23. `fmt` lays out a `match` on one line when every arm is a single expression and it fits, else one arm per line — spec#35
 *provenance: refines TOOL-2 (the single canonical form) and its §4.3.3 arm-wrapping extension,
-  after SYN-8 (arms separated by newline or `;`) · spec: Tooling §4.3.3, §4.3.4*
+  after SYN-8 (arms separated by newline or `;`); amended by the owner 2026-12-02, an exception to
+  the standing delegation's layout principle (`AGENTS.md`) · spec: Tooling §4.3.2, §4.3.3, §4.3.4*
 
 **Question.** Tooling §4.3.3 writes on one line any construct that fits in 100 columns, and
 gave a wrapping rule for a `match` arm list that does not fit — which implies a one-line
@@ -923,51 +926,100 @@ headers, which implies it does not. Nothing said which applies to a short `match
 one-line form would be spelled (after SYN-8 only `;` can separate arms on one line). `fmt`
 output must be byte-identical across implementations (TOOL-2), so this was an FND-3 gap.
 
-**Decision (owner, 2026-11-08).** **Always wrapped.** A `match` arm list is laid out with each
-arm on its own line, one level beyond the `match` line, the closing `}` at the `match`'s
-indent, whether or not it would fit on one line — like the `comptime for` arm template. There
-is no one-line canonical `match`: a source `match` written on one line with `;` between its
-arms is reformatted wrapped, and no `;` survives between arms or before the `}` (blank lines
-between arms follow §4.3.1). A trailing comment does not keep two arms of a `match`, or of a
-`comptime for` arm template, on one line — whether it trails the whole list or only some arms;
-§4.3.4's suppression of re-wrapping still applies to every other construct on the line it
-trails, except a construct that is always multi-line (TOOL-24, TOOL-25); the comment then trails
-the first output line (TOOL-26). The source form stays well-formed
-(Grammar §2.6 is unchanged); only `fmt`'s output is fixed.
+**Decision (owner, 2026-11-08; amended 2026-12-02).** A `match` whose every arm body is a single
+expression — an `expr` body, or a `block` body holding exactly one element that is an expression
+(`=> { true }`, kept with its braces; laid out as any block when the `match` is wrapped), the
+expression not itself always multi-line, with no `comptime for` arm template and no comment inside
+the `match` — is **one-line-eligible**. It is laid out on one line when it fits in 100 columns by
+§4.3.3's rule, as `match x { p1 => e1; p2 => e2 }` (`; ` between arms, one space inside the braces,
+no `;` after the last arm), and wrapped otherwise. Any other `match` is **always wrapped**. The
+wrapped form has each arm on its own line, one level beyond the `match` line, the closing `}` at the
+`match`'s indent, like the `comptime for` arm template. In it no `;` survives between arms or before
+the `}` (blank lines between arms follow §4.3.1). A trailing comment does not keep two arms of a
+wrapped `match`, or of a `comptime for` arm template, on one line — whether it trails the whole list
+or only some arms — and is not measured in the width of a one-line-eligible `match`; §4.3.4's
+suppression of re-wrapping still applies to every other construct on the line it trails, except a
+construct that is always multi-line (TOOL-24, TOOL-25); when the `match` is wrapped, the comment
+trails the first output line (TOOL-26). The source form stays well-formed (Grammar §2.6 is
+unchanged); only `fmt`'s output is fixed.
 
-**Why.** One layout for every `match` means the formatter never decides between two shapes by
-width, so a diff that lengthens one arm never reflows the whole `match`; it matches the
-block-header rule of §4.3.2 and the template rule beside it; and it needs no spelling for a
-one-line arm list, so `;` stays a statement separator in canonical text.
+**Amended (owner, 2026-12-02).** The 2026-11-08 rule, "always wrapped, no one-line form", is
+replaced by the eligibility rule above. The owner approved it as an exception to the standing
+delegation's layout principle, "one canonical shape per construct, no width-dependent alternative
+beyond list wrapping" (`AGENTS.md`, `CONTRIBUTING.md`), which names this exception. *Derived under
+the standing delegation for formatter layout (`AGENTS.md`), not the owner's wording:* what counts as
+a single expression (an `expr` arm body, or a `block` arm body holding exactly one element that is
+an expression — the measure a value-`if` branch has, TOOL-24 — that is not always multi-line, so
+`=> { return x }` and `=> {}` are not single expressions), that such a block keeps its braces and is
+laid out as any block when the `match` is wrapped, that the arm separator on one line is `; ` (the
+only one Grammar §2.6 offers there), that a comment inside the `match` makes it not eligible, and
+that a trailing comment after it is not counted in its width; a re-wrapping suppression it causes on
+an enclosing construct sets the line on which the `match` is measured (§4.3.4). These keep the
+layout a pure function of the source (TOOL-2).
 
-**Rejected.** *A fitting `match` on one line, arms joined by `; `* — a second shape decided by
-width, a whole-`match` reflow when one arm grows past the limit, and `;` as visible arm syntax
-in canonical output.
+**Why.** The library and its tests write short `match`es on one line: about 1,340 lines in
+`compiler/lib/`, `src/` and `test/` hold a one-line `match`, and in about 400 of them every arm is a
+single expression, such as `match self { Some(v) => v; None => default }` or
+`match tp { Some(tpi) => { true }; None => { false } }`.
+Spreading each over four lines costs vertical space and readability and buys nothing. The width
+test is the one §4.3.3 already applies to every other construct, so the shape stays deterministic.
+The cost the 2026-11-08 rule avoided is accepted: when one arm grows past the limit, the whole
+`match` reflows.
 
-### TOOL-24. `fmt` lays out a value-`if` wrapped, always — spec#60
+**Rejected.** *Always wrapped* (the 2026-11-08 rule) — superseded for the reason above. *Only `expr`
+arm bodies are eligible* — about half the single-expression arms in the library are written
+`=> { e }`, and a value-`if` branch is a block holding one expression too; the braces are kept as
+written, so no arm gets a second spelling. *Any arm body that fits* — a statement arm
+(`=> { return x }`, `=> { a = v }`) is not a single expression, which is the owner's criterion.
+
+### TOOL-24. `fmt` lays out a value-`if` on one line when every branch is a single expression and it fits, else wrapped — spec#60
 *provenance: refines TOOL-2's §4.3.3 extension (the inline value-`if` clause), after TOOL-23 ·
-  settled under the standing delegation for formatter layout (owner, 2026-11-08) ·
-  spec: Tooling §4.3.3, §4.3.4*
+  first settled under the standing delegation for formatter layout (owner, 2026-11-08); amended by
+  the owner 2026-12-02, an exception to that delegation's layout principle (`AGENTS.md`) ·
+  spec: Tooling §4.3.2, §4.3.3, §4.3.4*
 
 **Question.** Tooling §4.3.2 lists `if` among the block headers whose `}` stands on its own
 line; §4.3.3 kept an inline value-`if` (`x := if c { a } else { b }`) on one line while it fit
 in 100 columns and wrapped it only past that. A short value-`if` had two readings, and `fmt`
 output must be byte-identical across implementations (TOOL-2): an FND-3 gap.
 
-**Decision (owner, 2026-11-08, under the standing delegation for formatter layout).** **Always wrapped**, like `match` (TOOL-23) and
-the `comptime for` arm template: a value-`if` is laid out with the statement-`if` shape — the
+**Decision (owner, 2026-11-08, under the standing delegation for formatter layout; superseded in
+part 2026-12-02, below).** The **wrapped shape** of a value-`if` is the statement-`if` shape — the
 condition on the `if` line, each branch's block on its own lines one level deeper, `} else {`
-between branches, `else if` links at the same indent — whether or not it would fit on one
-line. §4.3.3's inline value-`if` clause is withdrawn; a one-line source value-`if` is
-reformatted wrapped, and a trailing comment does not keep it on one line (§4.3.4). The source
-form stays well-formed; only `fmt`'s output is fixed.
+between branches, `else if` links at the same indent. The 2026-11-08 settlement used it always,
+whether or not the `if` would fit on one line, withdrew §4.3.3's inline value-`if` clause, and let
+no trailing comment keep the `if` on one line (§4.3.4). The source form stays well-formed; only
+`fmt`'s output is fixed.
 
-**Why.** One canonical shape per construct, with no width-dependent alternative beyond list
-wrapping: an `if` then has one layout wherever it stands, §4.3.2's block-header rule holds
-without an exception, and lengthening one branch never reflows the whole expression.
+**Amended (owner, 2026-12-02).** A value-`if` whose every branch block, through every `else if`
+link, holds exactly one element that is an expression, not itself always multi-line, and that has no
+comment inside it, is **one-line-eligible**. It is laid out on one line when it fits in 100 columns
+by §4.3.3's rule, as `if c { a } else { b }` (`else if` links on the same line, one space inside
+each branch's braces), and in the wrapped shape above otherwise. Any other value-`if` stays always
+wrapped. The owner approved this as an exception to the standing delegation's layout principle
+(TOOL-23 records the same exception, and `AGENTS.md` names it). The 2026-11-08 settlement, "always
+wrapped", is superseded. *Derived under the standing delegation for formatter layout (`AGENTS.md`),
+not the owner's wording:* what a value-`if` is for layout — the outermost `if` of a chain (its
+`else if` links take its layout) whose chain ends in `else` and that is not a non-final statement of
+a block (for example the value of a binding, an argument, operand or `return` value, an arm body, or
+a block's final element, so the final `if` of a procedure body is one), a syntactic test, since
+`fmt` has no types; an `if` that is a non-final statement keeps §4.3.2's block layout. What counts
+as a single expression (one element that is an expression, not always multi-line), that a branch
+block follows the construct's shape (on its line in the one-line form, laid out as any block when
+wrapped), that a comment inside the `if` makes it not eligible, and that a trailing comment after it
+is not counted in its width, a re-wrapping suppression it causes on an enclosing construct setting
+the line on which the `if` is measured (§4.3.4). These keep the layout a pure function of the source
+(TOOL-2).
 
-**Rejected.** *One line when it fits in expression position* — a second, width-decided shape
-for one construct, and an exception to §4.3.2's block-header rule.
+**Why.** A value-`if` choosing between two short values is the language's conditional expression.
+`compiler/lib/` and `benchmarks/` write it on one line (`c : usize = if cap > 0 { cap } else { 1 }`,
+`y0 := if y > 0 { y - 1 } else { 0 }`), about 160 times across `lib/`, `src/`, `test/` and
+`benchmarks/`, and five lines for it hide the choice it expresses. The width test is §4.3.3's own,
+so the layout stays deterministic.
+
+**Rejected.** *Always wrapped* (the 2026-11-08 settlement) — superseded for the reason above. *One
+line for a statement-position `if` too* — not part of the owner's decision, and a statement `if`
+holds statements, which §4.3.2 lays out one per line.
 
 ### TOOL-25. A list holding an always multi-line element is wrapped one element per line — spec#58
 *provenance: refines TOOL-2's §4.3.3 outermost-construct rule, after TOOL-23 and TOOL-24 ·
@@ -985,7 +1037,8 @@ answer: an FND-3 gap.
 
 **Decision (owner, 2026-11-08, under the standing delegation for formatter layout).** Option (a). A construct is **always multi-line**
 when its canonical layout has a line break whatever the width: the three always-wrapped
-constructs, a non-empty block, and any expression containing one. A list — call arguments,
+constructs (since 2026-12-02, a `match` or value-`if` only when it is not one-line-eligible,
+TOOL-23, TOOL-24), a non-empty block, and any expression containing one. A list — call arguments,
 array/list literal, struct/enum constructor fields, parameters — with an always multi-line
 element is always wrapped, one element per line with the trailing comma; the element opens on its
 own line at the element indent, and the closing `)` / `]` stands on its own line. A
@@ -996,9 +1049,11 @@ always multi-line, so the rule climbs to the enclosing list or chain. An always 
 never "fits".
 
 **Why.** One canonical shape per construct, with list wrapping as the only width-dependent
-alternative: a list is laid out one way whenever it cannot be one line, whether width or a
-mandatory break is the reason, so the "fits" test needs no second, partial meaning ("every line
-it produces fits"), and no third shape appears between the one-line and the wrapped list.
+alternative (and, since 2026-12-02, the owner's one exception, the one-line-eligible `match` and
+value-`if` of TOOL-23 and TOOL-24): a list is laid out one way whenever it cannot be one line,
+whether width or a mandatory break is the reason, so the "fits" test needs no second, partial
+meaning ("every line it produces fits"), and no third shape appears between the one-line and the
+wrapped list.
 
 **Rejected.** *(b) The list stays on the opening line when every line it produces fits* — the
 multi-line element opening in place and `)` after its `}` (`f(a, match x {` … `})`): a second
@@ -1010,17 +1065,22 @@ rather than the construct.
   under the standing delegation for formatter layout (owner, 2026-11-08) · spec: Tooling §4.3.4*
 
 **Question.** §4.3.4 keeps a trailing same-line comment "on that line" and lets it suppress
-re-wrapping of the line it trails. An always multi-line construct (§4.3.3: a `match` arm list,
-a `comptime for` template, a value-`if`, a non-empty block, a list or chain holding one) has no
-one-line form for the suppression to keep, so `y := match x { A => 1; B => 2 }  # why` — or a
-line holding only some arms, `A => 1; B => 2  # why` — becomes several output lines, and
+re-wrapping of the line it trails. An always multi-line construct (§4.3.3: a `match` arm list, a
+`comptime for` template, a value-`if`, a non-empty block, a list or chain holding one) has no
+one-line form for the suppression to keep, so `y := match x { A => { f(); 1 }; B => 2 }  # why` — or
+a line holding only some arms, `A => { f(); 1 }; B => 2  # why` — becomes several output lines, and
 nothing said which one the comment trails. Byte-identical output (TOOL-2): an FND-3 gap.
 
-**Decision (owner, 2026-11-08, under the standing delegation for formatter layout).** Option (a). The comment trails the **first**
-output line the commented source line produces, one space after its code: the header ending in
-`{` for a whole `match`, `if` or block; the opening line of a list; the line of the first arm
-when the source line held only some arms. A comment does not keep an always multi-line
-construct on one line; it still suppresses re-wrapping of every other construct on its line.
+**Decision (owner, 2026-11-08, under the standing delegation for formatter layout).** Option (a).
+The comment trails the **first** output line the commented source line produces, one space after its
+code: the header ending in `{` for a whole `match`, `if` or block; the opening line of a list; the
+line of the first arm when the source line held only some arms. A comment does not keep an always
+multi-line construct on one line; it still suppresses re-wrapping of every other construct on its
+line. (Since TOOL-23 and TOOL-24 were amended on 2026-12-02, a one-line-eligible `match` or
+value-`if` is not always multi-line unless its condition or scrutinee is; a trailing comment is not
+measured in its width, though a suppression it causes on an enclosing list sets the line the
+construct is measured on, a comment inside it makes it not eligible, and the example's arm
+`{ f(); 1 }` holds two elements, which keeps the `match` always multi-line.)
 
 **Why.** The comment stays where its line began, which is where a reader of the source met it;
 the placement is the same for every expansion, so it needs no per-construct rule; and the

@@ -148,8 +148,9 @@ and **deferred (additive) growth**.
   reporting the specification revision — conformed to, or a target revision with its published
   deviations (FND-13) — and a bare invocation failing with help on stderr (TOOL-21); an
   **unrecognised argument** is an invocation-level Config diagnostic, never a source path (TOOL-14);
-  **output verbosity** may not affect a build (TOOL-22); `fmt` lays out every `match` wrapped, one arm
-  per line, with no one-line form (TOOL-23); a value-`if` is likewise always wrapped (TOOL-24); a
+  **output verbosity** may not affect a build (TOOL-22); `fmt` lays out a `match` whose arm bodies are all
+  single expressions on one line when it fits and every other `match` one arm per line (TOOL-23), and a
+  value-`if` whose branches are all single expressions likewise, every other one wrapped (TOOL-24); a
   list or operator chain holding an always multi-line element is wrapped one element per line
   (TOOL-25); an overflowing binary-operator chain breaks after each operator, the operator ending the
   line (TOOL-28); an overflowing member chain breaks before each `.`, the receiver on the first line

@@ -130,9 +130,11 @@ implementations produce compatible results without guessing).
   the owner afterwards:
   - **formatter-layout gaps** — how `fmt` places lines and comments where Tooling §4.3 gives
     no single answer, settled under the principle *one canonical shape per construct, with no
-    width-dependent alternative beyond list wrapping*. The principle governs new settlements;
-    it does not reopen a layout rule already recorded (changing one is not a gap, and goes to
-    the owner);
+    width-dependent alternative beyond list wrapping*. The owner has made one exception to it
+    (2026-12-02): a value-`if` or `match` whose every branch is a single expression is laid out
+    on one line when it fits, and wrapped otherwise (TOOL-23, TOOL-24). The principle governs
+    new settlements; it does not reopen a layout rule already recorded (changing one is not a
+    gap, and goes to the owner);
   - **purely editorial inconsistencies** — a stale name, a wrong citation, a cross-reference
     that does not say what the text claims.
 

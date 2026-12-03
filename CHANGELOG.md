@@ -49,6 +49,26 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — `fmt` lays out a value-`if` or `match` whose every branch is a single expression on
+one line when it fits in 100 columns, and wrapped otherwise (Tooling §4.3.2–§4.3.4; TOOL-23,
+TOOL-24; TOOL-2, TOOL-25, TOOL-26 notes; aspects-map).** Before, every `match` and every value-`if`
+was always wrapped. The one-line forms are `if c { a } else { b }` (else-if links included) and
+`match x { p1 => e1; p2 => e2 }`. An arm body written as a one-expression block (`=> { true }`)
+counts as a single expression and keeps its braces. A value-`if` is told apart syntactically: the
+outermost `if` of a chain that ends in `else` and that is not a non-final statement of a block
+(settled under the standing delegation). The construct
+stays wrapped when any of these holds:
+- a branch holds a statement, no element, more than one element, or an always-multi-line
+  construct;
+- it has a comptime-`for` arm template;
+- a comment stands inside it.
+
+A trailing comment is not counted in the width; a re-wrapping suppression it causes on an
+enclosing list sets the line the construct is measured on. The layout is still one deterministic
+function of the source. This is an owner decision (2026-12-02). `AGENTS.md` and
+`CONTRIBUTING.md` record it as the one exception to the standing delegation's "no width-dependent
+alternative beyond list wrapping".
+
 **Normative — revision 1.13.0's MEM-15 and FN-17 are superseded; 1.13.0 is not to be pinned or
 targeted.** Together they made the library's main ambient-allocator idiom,
 `alloc::with(ar) { v := vec::with_capacity(u32, n) }`, ill-formed: the library constructors take a
