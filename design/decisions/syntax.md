@@ -49,8 +49,9 @@ overload set (FN-15). `async`/`await` are reserved now for additive async (CC-6)
 direction of breakage. Import/re-export is a plain declaration (`name := path`), so `use`
 is gone; `@extern`/`@label` are attributes (SYN-7), so `extern`/`label` are not keywords.
 `scoped` is **contextual** like the directions — a keyword only immediately before `ptr` in
-a type position (`scoped ptr(T)`, MEM-1) — and `brand` is a **prelude identifier**: `brand(T)`
-is an ordinary comptime call returning a type (TYP-4), with no production of its own.
+a type position (`scoped ptr(T)`, MEM-1) — `is` is contextual too, a keyword only right after the
+expression of an `if` / `while` condition (CF-12) — and `brand` is a **prelude identifier**:
+`brand(T)` is an ordinary comptime call returning a type (TYP-4), with no production of its own.
 *Rejected:* reserving `scoped` outright (the grammar needs it in one position only) and a
 dedicated `"brand" "(" type-expr ")"` type production (it duplicated the call form and made
 `brand` a keyword the keyword list never named).

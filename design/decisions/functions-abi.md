@@ -500,6 +500,10 @@ in a fixed parameter after the first `str` one, in the pack, or passed as a runt
 not split. A runtime value in the template's place becomes the pack's first fragment, as decided
 above.
 
+**Refined (FN-18).** A function's own template parameter, passed beside its forwarded pack when that
+function's call was templated, counts as the literal (Functions §7.1). Every other non-literal in the
+template's place stays untemplated, as above.
+
 ### FN-14. A comptime-variadic's pack name is not a value — spec#155
 *provenance: refines FN-5 (variadics) · spec: Functions §7.1, §10 item 8; Comptime §8.3; Stdlib
   appendix §2.7 · owner decision 2026-11-16, spec#155*

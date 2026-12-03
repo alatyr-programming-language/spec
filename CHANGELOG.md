@@ -49,9 +49,11 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+## 1.14.0 — 2026-12-03
+
 **Normative — the alloc-tier containers are region-backed: non-copyable, but dropped without `free`
-(Memory §5.9, §8 item 7; Declarations §2.3; Stdlib §4.1; Stdlib appendix §3, §6, §8 item 5;
-MEM-16, amending MEM-12; STD-11, CG-13 notes; glossary; aspects-map).** `Vec(T)`, `String` and
+(Memory §5.9, §8 item 7; Declarations §2.3; Grammar §3.1; Stdlib §4.1; Stdlib appendix §3, §6,
+§8 item 5; MEM-16, amending MEM-12; STD-11, CG-13 notes; glossary; aspects-map).** `Vec(T)`, `String` and
 `HashMap(K, V)` take only a `ptr(mut Arena)` allocator and are declared `@owning(Mechanism.region)`,
 the new argument form of the owning marker. A **region-owning** value — such a type with no owning
 type argument, or an aggregate whose owning fields are all region-owning — stays non-copyable but
@@ -165,7 +167,8 @@ overload resolution is unchanged. The spelled-out form stays valid. Rejected:
 inference from later uses; a default type argument. (Owner decision, 2026-12-02.)
 
 **Normative — `if e is P` and `while e is P` pattern conditions (Control Flow §4.1, §6, §10, §11,
-§12 item 4; Grammar §2.3, §3.7; Tooling §4.3.2, §4.3.3; CF-12, CF-2).** Binding one pattern took a
+§12 item 4; Grammar §2.3, §3.7; Comptime §6.2; Stdlib appendix §2.1; Tooling §4.3.2, §4.3.3;
+CF-12, CF-2).** Binding one pattern took a
 two-arm `match` with an empty or exit-only arm. An `if` or `while` condition may now be `e is P`,
 defined by its lowering: `if e is P { A } else { B }` is `match e { P => { A }; _ => { B } }` (no
 `else`: an empty `_` arm), and `while e is P { A }` is `loop { match e { P => { A }; _ => { break } } }`.

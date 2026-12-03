@@ -45,7 +45,8 @@ owning OS arena, so no implementation could decide which values are linear) and 
 *consumes* one (passing it **`in`** is the move). Release is explicit (`defer`/`close`), never
 hidden (I3). A `@static` owning value has no finalize obligation and is never consumed (its
 extent is the program's; a release reachable from every function could not be tracked
-locally).
+locally). Nor does a region-owning value (`@owning(Mechanism.region)` with no owning type
+argument, or an aggregate of such) carry a finalize obligation; it may be dropped (MEM-16).
 
 Consequently TYP-12 rejects an owning immediate underlying `U` for `@require`: checked
 construction must preserve the result and also supply an ordinary by-value `in U`
@@ -623,8 +624,8 @@ type, so it is inferable and takes no position in either of FN-16's readings.
 *provenance: amends MEM-12 (`Vec(T)` and `String` released by `free`) and answers spec#108 (whether
   `HashMap(K, V)` is owning and how it is released); adds a case to MEM-2's finalize obligation beside
   the `@static` one; reads MEM-15 (a concrete `ptr(mut Arena)` allocator parameter), STD-11 and
-  STD-12 · spec: Memory §5.9, §8 item 7; Declarations §2.3; Stdlib §4.1; Stdlib appendix §3, §6,
-  §8 item 5 · owner decision 2026-12-03*
+  STD-12 · spec: Memory §5.9, §8 item 7; Declarations §2.3; Grammar §3.1; Stdlib §4.1; Stdlib
+  appendix §3, §6, §8 item 5 · owner decision 2026-12-03*
 
 **Question.** MEM-12 made `Vec(T)` and `String` `@owning`, so every container value had to be
 consumed exactly once, by `free` or `forget`. But every container's storage is a buffer in an arena,
@@ -693,8 +694,8 @@ I10).**
 (`make_vec().len()`) covers region-owning values too; this decision does not make a temporary of one.
 The discard `_ := e` stays ill-formed for a region-owning `e` (Grammar §3.1): a drop is a binding that
 goes out of scope, never a discard of a fresh value.
-MEM-2 for every other owning type, and `Arena` itself, which is strictly owning: its `close` is the
-release this decision relies on.
+Nor does it change MEM-2 for any other owning type, or `Arena` itself, which is strictly owning:
+its `close` is the release this decision relies on.
 
 **Why.** The release a region container required reclaimed nothing (PRIN-1: the arena's `close`
 already expresses it), and real code shows it as noise bound to a name nobody reads. What made

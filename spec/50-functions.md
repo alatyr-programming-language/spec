@@ -738,7 +738,8 @@ for `args`/`env` in the documented `alatyr_entry_state` static (emitted only whe
 are reachable), establish a frame, call the body, terminate the process with its result.
 The declared form is `fn()` or `fn() -> i32` — **no parameters**: the entry state is a
 per-target fact the prologue captures, so one source form is portable across containers.
-It is **not applicable** on `Os.none`, `Container.com`, under `startup = libc`, or in a
+It is **not applicable** on `Os.none`, `Container.com`, under `startup = libc`, under
+`Limit.no_abstractions` (ABI appendix §3.3), or in a
 build whose `kind` is neither `executable` nor `object`; `@abi(naked)` is the entry form
 where no platform contract exists. Which declaration *is* the entry is named by the
 manifest's `Target.entry` (Tooling §2.2) — independently of which selector it carries, and
@@ -803,7 +804,8 @@ piece a value the body receives — `format` and `print` render each by the v1 h
 trigger** that `format` and `print` use (Stdlib appendix §2.7) and that **any** user-defined
 comptime-variadic with a fixed `str` parameter inherits — a documented rule, **not** a hidden reinterpretation
 (I3). `{{`/`}}` escape a literal brace; a lone `{`/`}`, and a hole-count ≠ argument-count
-mismatch, are **comptime errors**; a **non-literal** argument in the template's place is **not** a template,
+mismatch, are **comptime errors**; a **non-literal** argument in the template's place — other than a
+forwarded template parameter (below; FN-18) — is **not** a template,
 and **the call is still valid** (FN-13): with no template there are no holes to
 interleave, so for a value `s` in the template's place the pack the body walks is `[s, arg0, …, argN]`:
 `s` is **one fragment** — `format` / `print` render it as its bytes (Stdlib appendix §2.7) — and
