@@ -115,8 +115,8 @@ arguments reuse existing mechanisms** — `in`-parameter defaults are visible in
 label mechanism as struct construction, giving order-independence that combines with
 defaults; and argument expressions **evaluate left-to-right in call-site source order** so
 that named→positional reordering affects binding, not evaluation (nothing hidden); a short
-call that could omit either an elided allocator or a defaulted parameter is refused (FN-16), and an
-elided call leaves every comptime type-parameter to inference (FN-17). **(4)
+call that could omit either an elided allocator or a defaulted parameter is refused (FN-16), and the
+callee's signature decides which comptime type-parameters a call writes (FN-17). **(4)
 Variadics** are a single trailing-rest parameter, with the comptime-variadic (`args : ...`,
 a monomorphized heterogeneous comptime tuple) as the main form, a typed rest (`args : ...T`)
 for the homogeneous runtime-slice case, and the C-variadic reserved for FFI under an
@@ -630,45 +630,67 @@ allocator parameters (spec#175), and the receiver call `recv.f(…)` (spec#176).
 extend to a callee with a comptime type-parameter is FN-17 (spec#201); which parameter types are
 allocator parameters is MEM-15 (spec#177).
 
-### FN-17. Type-parameters are inference-only in an elided call — spec#201
+### FN-17. The callee's signature decides which type-parameters a short call writes — spec#201
 *provenance: extends FN-16 (whose readings were scoped to a callee with no comptime type-parameter)
-  and reads MEM-15,
-  whose generic spelling `(A : alloc, in a : ptr(mut A))` infers `A` from the elided argument ·
-  spec: Functions §5.5, §10 item 6; Comptime §3.3 · owner decision 2026-12-02, spec#201*
+  and reads MEM-15, whose generic spelling `(A : alloc, in a : ptr(mut A))` infers `A` from the
+  elided argument · spec: Functions §5.5, §10 item 6; Comptime §3.3 · owner decision 2026-12-02,
+  spec#201; revised by the owner 2026-12-02 (revision 1.14.0)*
 
 **Question.** A comptime type-parameter may be written at the call (`max(u64, a, b)`) or left to
 inference (`max(a, b)`, Comptime §3.3); it is neither a written argument nor one of the parameters
-FN-16 lets a call omit. For `push := fn(T : type, in ar : ptr(mut alloc), v : ptr(mut Vec(T)), x : T)`,
-does `T` take a position in FN-16's readings, and how many readings does `push(ptr(mut v), 5)` have?
-Without an answer, no short call to a generic callee, and none to MEM-15's generic spelling, is defined.
+FN-16 lets a call omit. For `push := fn(T : type, in ar : ptr(mut alloc), v : ptr(mut Vec(T)), x : T)`
+and `with_capacity := fn(T : type, a : ptr(mut Arena), cap : usize) -> Vec(T)`, does `T` take a
+position in FN-16's readings, and how many readings do `push(ptr(mut v), 5)` and
+`with_capacity(u32, n)` have? Without an answer, no short call to a generic callee is defined.
 
 **Options.**
-- **(a)** Type-parameters are inference-only in an elided call; a call that writes one writes the
+- **(a)** Every type-parameter is inference-only in an elided call; a call that writes one writes the
   allocator too.
 - **(b)** Type-parameters and the allocator are each written or omitted independently (up to four
   readings).
 - **(c)** No elision for a callee with a comptime type-parameter other than `A`.
+- **(d)** The signature decides: a type-parameter that occurs in a runtime parameter's type is
+  inferred in both readings; one that occurs in none is written in every call, at its position.
 
-**Decision (owner, 2026-12-02).** **(a).** In both of FN-16's readings every comptime type-parameter
-of the callee — `A` of the generic spelling included — is left to inference and takes no position;
-the positional arguments bind the other parameters, `a` included in the written reading and skipped in
-the elided one. A call that writes a comptime type-parameter does not elide the
-allocator: it writes it too. Such a call has the callee's **type-writing binding**, whose positional
-arguments bind the parameters in order, type-parameters included —
-`push(u64, ptr(mut a), ptr(mut v), 5)`. It is viable when it meets a reading's viability test, binds every
-type-parameter, and binds `a`; it is the call's binding when it is viable and neither reading is, and
-FN-16's rules choose when it is not viable. The readings still depend on the
-parameter list and on the count and names of the arguments, never on their types, on whether an
-argument is a type or a value, or on an ambient in scope. `push(ptr(mut v), 5)` has the elided reading
-only (the written one leaves `x` unbound); `push(u64, ptr(mut v), 5)` has the written reading only, and
-it binds `ar = u64`, so the call is ill-formed.
+**Decision (owner, 2026-12-02, revised the same day).** **(d).** Whether a call writes a comptime
+type-parameter is decided by the callee's signature alone:
+- a type-parameter that occurs in the type of at least one runtime parameter — `A` included, inferred
+  from the supplied ambient (MEM-15) — is **inferable**: in both of FN-16's readings it is not
+  written and takes no position;
+- a type-parameter that occurs in no runtime parameter's type — only in the `->` result, say — is
+  **non-inferable**: every call writes it positionally, in declaration order, at its position among
+  the parameters, and in the elided reading the allocator still takes no position.
 
-**Why.** FN-16 barely changes: a call is still read by its argument count and names, never by its
-argument types. The explicit form stays expressible (I1, CG-11), and the rule matches MEM-15, which
-already infers `A` from the elided argument. The cost: where a type-parameter cannot be inferred, the
-caller writes the allocator too.
+FN-16's readings therefore count the non-inferable type-parameters plus the runtime parameters, and
+never depend on the argument types or kinds, nor on whether an ambient is in scope.
+`with_capacity(u32, n)` binds `T = u32`, elides `a` and binds `cap = n`; `push(ptr(mut v), 5)`
+elides `ar` and infers `T`. A call that writes the allocator may also write the inferable
+type-parameters: its **type-writing binding** binds the positional arguments to the parameters in
+order, every type-parameter and `a` included — `push(u64, ptr(mut a), ptr(mut v), 5)`,
+`map(u64, u64, ptr(mut ar), s, f)`. It is viable when it meets a reading's viability test, binds
+every type-parameter and binds `a`; it is the call's binding when it is viable and neither reading is,
+and FN-16's rules choose when it is not viable. `push(u64, ptr(mut v), 5)` has the written reading
+only, which binds `ar = u64`, so the call is ill-formed.
+
+**Why.** The library is written this way. Every container constructor in the compiler's
+`lib/alloc/` and `lib/std/channel.al` has the shape `fn(T : type, a : ptr(mut Arena), cap : usize)
+-> Vec(T)`, with `T` only in the `->` result, and every benchmark and test writes
+`alloc::with(ar) { v := vec::with_capacity(u32, n) }`. That is the most frequent allocating call in
+the code base, so it decides (PRIN-4). A type-parameter that only the `->` result mentions cannot be
+inferred, so writing it is no choice the call makes, and the readings stay readable from the
+signature and the argument count. The type-writing binding is kept, as decided with this revision,
+because the tests already write `alloc::vec::map(u64, u64, ptr(ar), s, f)` and
+`alloc::vec::filter(u64, ptr(ar), s, gt2)` (quoted as written; whether `ptr(ar)` gives
+`ptr(mut Arena)` is spec#216), and the fully explicit form stays expressible (I1, CG-11).
+
+**Superseded.** Revision 1.13.0 decided **(a)**: every type-parameter was inference-only in an
+elided call. With 1.13.0's MEM-15, writing `u32` forced writing the allocator, so the main library
+idiom became ill-formed, against PRIN-4. The owner revised it before any compiler pinned 1.13.0.
 
 **Rejected.**
+- *(a) inference-only type-parameters in an elided call (1.13.0).* It makes the main library idiom
+  `vec::with_capacity(u32, n)` ill-formed: `T` occurs only in the `->` result, so it can never be
+  inferred, and writing it forced the allocator.
 - *(b) written or omitted independently.* It is a harder rule with more ill-formed calls, and telling
   a written type from a value needs the argument's kind, which FN-16 avoids on purpose.
 - *(c) no elision for a generic callee.* It cuts the ambient allocator off from the library
@@ -676,10 +698,8 @@ caller writes the allocator too.
 
 **Not settled here.** A call where the type-writing binding and one of FN-16's readings are both
 viable — with `f := fn(A : alloc, in a : ptr(mut A), k : u64 = 7)`, `f(Arena, p)` fits `A = Arena,
-a = p` and the written reading `a = Arena, k = p` — because Comptime §3.3 does not say when a call
-writes its type-parameters (spec#206). No binding writes only some of them: such a call is bound by
-count like any other and is ill-formed unless the count fits a binding above; whether it gets one of
-its own is spec#206's. Nor is a callee with both a comptime type-parameter and a comptime parameter
-that is not a type: the decision's "runtime parameters only" and FN-16's positions for every
-parameter part there (spec#208). Nor is a call that names a type-parameter,
-`push(ptr(mut v), 5, T = u64)` (spec#206).
+a = p` and the written reading `a = Arena, k = p` (spec#206). No binding writes only some of the
+inferable type-parameters: such a call is bound by count like any other and is ill-formed unless the
+count fits a binding above; whether it gets one of its own is spec#206's. Nor is a callee with a
+comptime parameter that is not a type, which is neither a type-parameter nor a runtime parameter
+(spec#208), nor a call that names a type-parameter, `push(ptr(mut v), 5, T = u64)` (spec#206).

@@ -348,14 +348,23 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   enclosing function's own allocator parameter → a `§5.1` default → else a compile error. Always a
   **named binding in scope** (no reflective `current()` accessor).
 
-- **Allocator parameter** — an `in` parameter of the library protocol **`alloc`** (a pointer to a
-  mutable allocator, `in a : ptr(mut alloc)` or generically `(A : alloc, in a : ptr(mut A))`; never
-  `in out`, Functions §5.1/§2.2). Distinguished by type alone; within the body it **is** the ambient
-  allocator, and at a call site it is **elidable** from the ambient (Functions §5.5). The protocol
-  is the pointee, so a concrete `ptr(mut Arena)` is an ordinary parameter, never elided (MEM-15).
+- **Allocator parameter** — an `in` parameter of type `ptr(mut X)` (a pointer to a mutable
+  allocator; never `in out`, Functions §5.1/§2.2), `X` being the library protocol **`alloc`**
+  (`in a : ptr(mut alloc)`), a comptime type-parameter `A : alloc` (`(A : alloc, in a : ptr(mut A))`),
+  or a concrete type that satisfies `alloc` (`a : ptr(mut Arena)`). Distinguished by type alone;
+  within the body it **is** the ambient allocator, and at a call site it is **elidable** from the
+  ambient (Functions §5.5); with a concrete `X` the elided argument must have type `ptr(mut X)`. An
+  immutable `ptr(Arena)` is not one (MEM-15).
   Shapes: **A** none / **B** required (escaping producers) / **C**
   B + a §5.1 default naming a static allocator place (never a value created for the call; temporary
   memory is a local arena + `defer close`). MEM-4/MEM-5.
+
+- **Inferable / non-inferable type-parameter** — of a callee with an allocator parameter: a comptime
+  type-parameter that occurs in the type of at least one runtime parameter is **inferable** (never
+  written in FN-16's readings, takes no position, inferred, Comptime §3.3); one that occurs in no
+  runtime parameter's type (e.g. only in the `->` result) is **non-inferable** (written in every call,
+  at its position). A call that writes the allocator may also write the inferable ones, through the
+  **type-writing binding**. Functions §5.5; FN-17.
 
 - **Handle / index** — a key value (a number) into an arena; not a pointer, hence without the lifetime problem;
   validity is checked on access against the owning arena. For long-lived links (graphs and the like). v1

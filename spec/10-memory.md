@@ -589,16 +589,18 @@ without breaking existing programs (I10); the menu is fixed within a version.
 
 An allocator is passed as a parameter of the library protocol **`alloc`** (the
 region protocol, Stdlib appendix §5.1) — `(A : alloc, in a : ptr(mut A))`,
-monomorphized per concrete allocator (zero-cost, allocator-polymorphic). Its direction is
+monomorphized per concrete allocator (zero-cost, allocator-polymorphic) — or as a pointer to a
+concrete allocator type that satisfies it, `ptr(mut Arena)` (Functions §5.5). Its direction is
 **`in`** (a pointer to mutable), never `in out`: the grammar forbids a default / optionality
 on `in out` (Functions §5.1), and an `in` pointer is the canonical by-reference input (§2.2)
 — allocation mutates the arena **through** the pointer, explicitly. An allocator parameter
-is distinguished **only by its type** (no marker, OP-1): its type has the protocol itself as
-the pointee, written `ptr(mut alloc)` or, generically, `ptr(mut A)` with `A : alloc` a comptime
-type-parameter of the function (Functions §5.5; MEM-15). It carries two extra powers: within
-the body it **is** the ambient allocator, and at a call site it is **elidable** (Functions
-§5.5). A parameter of a concrete allocator type, `in ar : ptr(mut Arena)`, is not an allocator
-parameter: it is an ordinary parameter, always passed explicitly, and never the ambient.
+is distinguished **only by its type** (no marker, OP-1): its type is `ptr(mut X)` with `X` the
+protocol itself (`ptr(mut alloc)`), a comptime type-parameter `A : alloc` of the function
+(`ptr(mut A)`), or a concrete type that satisfies the protocol (`ptr(mut Arena)`) (Functions
+§5.5; MEM-15). It carries two extra powers: within the body it **is** the ambient allocator,
+and at a call site it is **elidable** (Functions §5.5). With a concrete `X`, an elided argument
+must have type `ptr(mut X)`, with no conversion. An immutable `ptr(Arena)` is not an allocator
+parameter: allocation needs `mut`.
 
 `alloc::with(ar) { … }` — a prelude form recognized by the compiler — establishes (or, when
 nested, overrides) the **ambient allocator** `ar` for the enclosing region; the value is an
@@ -620,7 +622,8 @@ A function relates to allocation in one of three shapes:
 
 - **(A)** **no allocator parameter** — self-contained (it owns and frees its own arena) or
   non-allocating;
-- **(B)** **`in a : ptr(mut alloc)`** — a required, ambient-elidable allocator; the shape
+- **(B)** **`in a : ptr(mut alloc)`** (or another allocator-parameter type, `ptr(mut A)` or
+  `ptr(mut Arena)`, Functions §5.5) — a required, ambient-elidable allocator; the shape
   for an **escaping** producer (a container constructor returns storage backed by the caller's
   arena, which outlives the call);
 - **(C)** **B with a Functions §5.1 default** naming a **static** allocator — always
@@ -799,8 +802,8 @@ full expression of the call and never named, while the arena is frozen there —
 arena-specific compiler contract and **no** lifetime variable (the result is scoped to the **call
 site**, not tied to the arena *argument*; a user could write the same signature). The arena is an
 **explicit argument**, passed by its address: `get(ptr(a), h)`. There is **no** implicit or ambient
-arena for `get` — its `in a : ptr(Arena)` is not an allocator parameter (Functions §5.5), so it is
-never elided, and nor would a concrete `ptr(mut Arena)` be (MEM-15) — and a free-call argument
+arena for `get` — its `in a : ptr(Arena)` is immutable and so not an allocator parameter
+(Functions §5.5; MEM-15), and it is never elided — and a free-call argument
 is never auto-addressed: `get(a, h)` with `a : Arena` is a type error, not an implicit `ptr(a)`.
 (The generic UFCS receiver form `a.get(h)` ≡ `get(ptr(a), h)`, Functions §1.4, is the language's
 one written address-taking sugar and is not arena-specific.)
