@@ -317,7 +317,7 @@ a function with no result whose body ends in a call that has one (Functions §3.
 `main := fn() { _ := format(std::io::stdout, "hello\n") }`. It binds no name, so it may appear any number of
 times in one scope (Declarations §6.2 does not apply). An owning value is not discarded:
 `_ := e` with `e` owning is ill-formed, the value being neither released nor transferred
-(Memory §5.9).
+(Memory §5.9) — a region-owning one included (MEM-16).
 
 #### 3.2 Declarations, top-level items, and bindings (Declarations §9; SYN-5)
 

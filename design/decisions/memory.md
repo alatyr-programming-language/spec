@@ -471,8 +471,14 @@ operands are `in`, take an owning operand — STD-6's comparison of two `String`
 MEM-13: they borrow it); and how
 `for x in v` applies `iter` to its operand, so whether `for` over a `Vec` borrows it (spec#115, decided
 by CF-11: as a receiver with auto-ref). Latent:
-whether `HashMap(K, V)` is owning and how it is released (spec#108); views into a container's buffer
-across reallocation or `free` (spec#109).
+whether `HashMap(K, V)` is owning and how it is released (spec#108, decided by MEM-16); views into a
+container's buffer across reallocation or `free` (spec#109).
+
+**Amended (MEM-16, owner decision 2026-12-03).** The three alloc-tier containers are declared
+`@owning(Mechanism.region)`: still non-copyable, but a `Vec(T)`, `String` or `HashMap(K, V)` none of
+whose type arguments is owning carries no finalize obligation and may be dropped without `free`, its
+buffer returning when the arena closes. `free` stays, and a container of owning elements must still be
+drained and freed (STD-11).
 
 ### MEM-13. The comparison relations borrow an owning operand — spec#106
 *provenance: completes MEM-12 (its comparison case) and STD-6 (content comparison over `Vec(T)` and
@@ -612,3 +618,111 @@ weighed by how often a form is used), so the owner revised it before any compile
 
 **Short calls.** Which of the callee's type-parameters a call writes is FN-17: `A` occurs in `a`'s
 type, so it is inferable and takes no position in either of FN-16's readings.
+
+### MEM-16. The alloc-tier containers are region-backed: non-copyable, but dropped without `free`
+*provenance: amends MEM-12 (`Vec(T)` and `String` released by `free`) and answers spec#108 (whether
+  `HashMap(K, V)` is owning and how it is released); adds a case to MEM-2's finalize obligation beside
+  the `@static` one; reads MEM-15 (a concrete `ptr(mut Arena)` allocator parameter), STD-11 and
+  STD-12 · spec: Memory §5.9, §8 item 7; Declarations §2.3; Stdlib §4.1; Stdlib appendix §3, §6,
+  §8 item 5 · owner decision 2026-12-03*
+
+**Question.** MEM-12 made `Vec(T)` and `String` `@owning`, so every container value had to be
+consumed exactly once, by `free` or `forget`. But every container's storage is a buffer in an arena,
+and the arena returns it in bulk at `close` (Stdlib appendix §5.2.1: `Arena.free` is a no-op). The
+release was therefore a line every program wrote and that did nothing: the compiler's `lib/alloc/vec.al`
+`free` is `forget(v)` and returns an always-0 `isize` (compiler#1974), and the benchmarks write
+`f := v.free()` (`benchmarks/03_arraysum/arraysum.al:23`), `fb := b.free()` and `fa := a.free()`
+(`benchmarks/06_blur/blur.al:61-62`), each name never read. `HashMap(K, V)` had no release at all and
+no classification (spec#108).
+
+**Decision (owner, 2026-12-03).** **In v1 the alloc-tier containers take only a region allocator, a
+`ptr(mut Arena)` — only the arena. Their types therefore declare that they
+are region-backed: such a container may be dropped without `free` — its memory returns when the
+arena closes — but it still may not be copied (MEM-2 and I11 unchanged). `free` stays available.
+A container whose elements are `@owning` — a `Vec` of `String` among them — must still be drained and freed, with a located diagnostic
+otherwise (the existing rules: STD-11, and no silent drop of an owning value). A container over a
+non-region user allocator is not expressible in v1; it can be added later, additively (`Vec(T, A)`,
+I10).**
+
+**Derived (not the owner's wording).**
+- *The declaration.* A type declares it with the argument form of the existing marker,
+  **`@owning(Mechanism.region)`** — the `Mechanism` value of the allocator protocol (Stdlib appendix
+  §5.1) that reclaims the storage. No new attribute (OP-1): the type is still owning, with all that
+  follows (non-copyable, moved by `in`, `typeinfo(T).owning` `true`, no raw-union payload, no `@require`
+  underlying); only the finalize obligation differs. v1 admits only `Mechanism.region` as the argument.
+  Such a type is **region-owning**; any other owning type is **strictly owning**. The marker is the
+  author's statement, as `@owning`'s is: whether the storage really comes from a region is not
+  checked, and a type that holds a resource no field shows leaks it when dropped, a leak and not UB.
+  What the fields show is checked: a type declared `@owning(Mechanism.region)` one of whose fields is
+  strictly owning (at an instance with no owning type argument) is ill-formed, checked at each such
+  instantiation and located at the declaration, so the marker never silently drops a strictly owning value (Memory §5.9).
+- *Which values carry no obligation.* An instance of a type-function declared
+  `@owning(Mechanism.region)` is region-owning when none of its type arguments is owning (by
+  `typeinfo(T).owning`, so of either kind), and strictly owning otherwise — decided per instantiation,
+  as `typeinfo(T).owning` is. That is the owner's
+  exception read on the type: `Vec(u8)`, `HashMap(str, u64)` and `String` are region-owning;
+  `Vec(Fd)`, `Vec(String)`, `Vec(Vec(u8))` and `HashMap(u64, String)` are strictly owning, so a missing
+  consume is the linearity checker's located diagnostic, and STD-11's check in `free` makes the drain
+  explicit. Reading "`@owning` elements" literally keeps STD-11 and STD-12 as they are: their guard
+  `typeinfo(T).owning` already selects these instances. Admitting `Vec(String)` as region-owning would
+  be a later, additive relaxation (I10). By contagion, an aggregate with an owning field is
+  region-owning when every owning field is region-owning, and strictly owning otherwise: a struct
+  holding a `Vec(u8)` and a `String` owns nothing the arena does not reclaim.
+- *What `free` does.* `free(in self)` consumes the container and returns its buffer through the
+  allocator protocol's `free` (Stdlib appendix §5.1), which for `Arena` is a no-op (§5.2.1): it reclaims
+  no storage before the arena's `close`. It returns nothing (Stdlib appendix §6; the library's `isize`
+  is compiler#1974). Over a strictly owning instance it is what discharges the obligation after the
+  drain, with STD-11's every-mode trap if an element is still held. Dropping a region-owning value and
+  calling `free` on it have the same observable effect.
+- *`HashMap(K, V)`* is the third container of appendix §6 and so is declared the same way: region-owning
+  unless `K` or `V` is owning (spec#108). Its closed v1 surface gains `free`, the release a strictly
+  owning instance needs. For an owning `K` or `V`, `free` and `clear` follow STD-11's rule: they trap
+  in every verification mode while an entry is held, since dropping it would release an owning value
+  the source does not name (the reason STD-13 refuses `insert` over an owning `V`). For an owning `V`
+  the caller drains the map with `remove`. For an owning `K` no v1 operation hands the key back
+  (`remove(k)` returns the value), so such a map cannot be drained: that case stays open (spec#226).
+- *Only the three appendix containers.* `Vec(T)`, `String` and `HashMap(K, V)` are the alloc-tier
+  types of appendix §6. The compiler's library has more (`StrBuf`, `Deque`, `OSet`, `OMap`); they are
+  not part of the v1 surface, and their declarations may use the same marker as any author's.
+- *The allocator parameter.* Each constructor takes its allocator as `a : ptr(mut Arena)`, a concrete
+  allocator parameter (MEM-15), so it is elidable inside `alloc::with`, and the elided argument must
+  have that exact type: inside `alloc::with(bp)` with a user `Bump`, `vec::new(u32)` is ill-formed
+  (Functions §5.5).
+
+**Not changed.** MEM-12's refusal of a call on an owning value-expression at a read-only receiver slot
+(`make_vec().len()`) covers region-owning values too; this decision does not make a temporary of one.
+The discard `_ := e` stays ill-formed for a region-owning `e` (Grammar §3.1): a drop is a binding that
+goes out of scope, never a discard of a fresh value.
+MEM-2 for every other owning type, and `Arena` itself, which is strictly owning: its `close` is the
+release this decision relies on.
+
+**Why.** The release a region container required reclaimed nothing (PRIN-1: the arena's `close`
+already expresses it), and real code shows it as noise bound to a name nobody reads. What made
+`Vec(T)` owning in MEM-12 is unchanged: a copy would duplicate the buffer, so the value stays
+non-copyable and the checker still sees a use after a move. An obligation stays exactly where dropping
+would lose something the arena does not hold — an owning element (I3, I11). The narrower allocator
+surface costs nothing in today's code (every constructor of the compiler's library already takes
+`ptr(mut Arena)`) and
+keeps the claim "its memory returns when the arena closes" true by construction.
+
+**Real code under the decision.**
+```alatyr
+alloc::with(ar) {                       # benchmarks/03_arraysum/arraysum.al
+  mut v := vec::with_capacity(u64, usize(n))
+  …
+  f := v.free()                         # before: line 23, f never read
+}                                       # after: the line is dropped; or `v.free()` as a statement
+
+fb := b.free()                          # benchmarks/06_blur/blur.al:61-62, before
+fa := a.free()                          # after: both lines dropped
+```
+`std::os::free(osar)` (`arraysum.al:25`) stays: it releases the OS arena, which is strictly owning.
+
+**Rejected.** *Keep MEM-12 as it was* — every program writes a release that does nothing. *Make the
+containers copyable* — a copy duplicates the buffer pointer, so two values grow and overwrite one
+buffer (MEM-12's reason). *Containers over any allocator, still droppable* — dropping is sound only
+when the allocator reclaims in bulk; over a `manual` or a future `system` allocator it is a silent leak
+per value.
+
+**Amends MEM-12.** MEM-12's "released by `free`" now holds for a strictly owning instance; a
+region-owning one may be dropped (above).

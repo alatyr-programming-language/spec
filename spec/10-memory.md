@@ -939,6 +939,33 @@ twice:
   release there could not be tracked locally — it is borrowed only (`in out`, `ptr`). A `@static`
   fixed-pool `Arena` (Stdlib appendix §5.2.1) is this case: it allocates for the whole program and
   is never closed.
+- A **region-owning** value (below) carries **no** finalize obligation either: what it owns is storage
+  of a region allocator, which returns it in bulk when the arena is closed, so the value MAY be
+  **dropped** — reach a normal exit unconsumed — with nothing leaked beyond the arena. It is still
+  non-copyable, moved by `in`, and invalid after a move; it MAY be consumed (released, transferred,
+  `forget`-ed) like any owning value.
+
+**Region-owning and strictly owning types (MEM-16).** The root marker takes an optional argument,
+the `Mechanism` value (Stdlib appendix §5.1) of the allocator that reclaims the resource:
+**`@owning(Mechanism.region)`** declares that a value of the type owns only storage of a region
+allocator. Any other argument is a Semantic diagnostic in v1 (other mechanisms are additive). A type is **region-owning** iff it is owning and:
+
+- it is declared `@owning(Mechanism.region)` and, if it is an instance of a type-function, none of its
+  type arguments is owning (of either kind) — so `Vec(u8)` and `String` are region-owning while
+  `Vec(Fd)` and `Vec(String)` are not (Stdlib appendix §6); or
+- it carries no root marker and is an aggregate whose owning fields are all region-owning (owning
+  by contagion, below, from region-owning fields only).
+
+Every other owning type, a type declared with the bare `@owning` among them whatever its fields, is
+**strictly owning** and keeps the obligation above. A type declared `@owning(Mechanism.region)` one of
+whose fields is strictly owning at an instance with no owning type argument is ill-formed: the check is
+made at each such instantiation (at the declaration itself for a type that is not a type-function), and
+the Semantic diagnostic is located at the declaration and names the instance and the field. The marker
+thus never drops a strictly owning value. Beyond that, like
+`@owning`, the argument is the author's declaration and is not checked: a type that declares itself
+region-owning while holding a resource no field shows (a raw handle) leaks it when dropped, a leak and
+not UB. Region-owning or not is decided per instantiation, as `typeinfo(T).owning` is. Whether a type is
+owning at all (`typeinfo(T).owning`, Comptime §5.1) does not depend on the argument.
 
 **Moves are whole-value.** An owning value is moved or consumed **as a whole**; there
 is no **partial move** of an individual field out of an owning aggregate (it would
@@ -975,8 +1002,8 @@ A **read accessor** on an owning value is therefore written as a function taking
 **auto-ref** form (Type System §4.5 / MOD-3) supplies the address, so `a.len()` ≡
 `len(ptr(a))` reads `a` without consuming it (for a non-owning value-expression `a`, through the
 address of a caller-owned temporary, §1.6; an owning value-expression there is ill-formed, §1.6,
-MEM-12). `Vec(T)` and `String` are `@owning`, each released by `free(in self)` (Stdlib appendix §6;
-MEM-12). A container's `free`/`close` takes the value `in` (the consume); its inspectors and element accessors borrow by scoped reference — the
+MEM-12). `Vec(T)`, `String` and `HashMap(K, V)` are `@owning(Mechanism.region)`, each released by `free(in self)`
+when strictly owning and droppable when region-owning (Stdlib appendix §6; MEM-12, MEM-16). A container's `free`/`close` takes the value `in` (the consume); its inspectors and element accessors borrow by scoped reference — the
 arena's `close(in self : Arena)` consumes it, its `get(in a : ptr(Arena), …)` borrows it, and its
 `allocate` takes it `in out` (Stdlib appendix §5.2.1). A `Vec(T)` of owning elements has no
 by-value element read or overwriting store: it exchanges an element (`replace`, `swap`) or
@@ -1151,7 +1178,9 @@ A conforming implementation MUST:
    `in`-pass / `return` / `out`-fill of an owning value as a **move** that invalidates the
    source, and enforce strict linearity of owning values on every normal exit path (no
    leak, no double-consume, no use-after-move; `@static` / `-> Never` carry no obligation, and
-   a `@static` owning place is never consumed),
+   a `@static` owning place is never consumed; a region-owning value, `@owning(Mechanism.region)`
+   with no owning type argument or an aggregate of such, carries no obligation and may be
+   dropped, MEM-16),
    running `defer` actions LIFO on normal exits and not on abort, and provide `forget`
    (§5.8–5.9); reject an owning immediate underlying `U` for `@require`, whose predicate
    needs a by-value copy while preserving the result (Type System §8.1);

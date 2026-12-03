@@ -49,6 +49,19 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — the alloc-tier containers are region-backed: non-copyable, but dropped without `free`
+(Memory §5.9, §8 item 7; Declarations §2.3; Stdlib §4.1; Stdlib appendix §3, §6, §8 item 5;
+MEM-16, amending MEM-12; STD-11, CG-13 notes; glossary; aspects-map).** `Vec(T)`, `String` and
+`HashMap(K, V)` take only a `ptr(mut Arena)` allocator and are declared `@owning(Mechanism.region)`,
+the new argument form of the owning marker. A **region-owning** value — such a type with no owning
+type argument, or an aggregate whose owning fields are all region-owning — stays non-copyable but
+carries no finalize obligation: `v` may go out of scope without `v.free()`, its buffer returning when
+the arena is closed. `free` stays, returns nothing, and reclaims nothing before the arena's `close`
+(`Arena.free` is a no-op). A container with an owning type argument (`Vec(Fd)`, `Vec(String)`) is
+**strictly owning**: drained and freed as before (STD-11). `HashMap` gains `free`, and its `free`
+and `clear` trap in every mode while an entry is held when `K` or `V` is owning (spec#108). A
+container over another allocator is not expressible in v1 (additive later, `Vec(T, A)`).
+
 **Normative — `fmt` lays out a value-`if` or `match` whose every branch is a single expression on
 one line when it fits in 100 columns, and wrapped otherwise (Tooling §4.3.2–§4.3.4; TOOL-23,
 TOOL-24; TOOL-2, TOOL-25, TOOL-26 notes; aspects-map).** Before, every `match` and every value-`if`

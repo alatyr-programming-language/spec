@@ -531,6 +531,10 @@ normal release leaks the buffer itself, so it would need a second, buffer-only r
 **Refined (STD-12, owner decision 2026-11-09).** Whether `T` is owning is decided at comptime by
 `typeinfo(T).owning`, which guards the check, so `Vec(u8).free()` carries none (I2).
 
+**Extended (MEM-16, owner decision 2026-12-03).** A `Vec` of an owning `T` is strictly owning, so the drain
+and `free` stay required, while one of a non-owning `T` may be dropped without `free`. The same rule
+covers `HashMap`'s `free` and `clear` over an owning `K` or `V`.
+
 ---
 
 ### STD-12. `typeinfo(T)` reports whether `T` is owning; STD-11's check is guarded by it at comptime — spec#133

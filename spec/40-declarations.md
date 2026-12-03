@@ -148,7 +148,7 @@ chapter; diagnostic stages per Tooling §5):
 | **storage** | `@reg`/`@reg(r)` · `@stack` · `@static` · `@scoped` · `@section("…")` · `@alloc(v)` | binding (a place) | Semantic | Memory §2.3–2.4 |
 | **layout** | `@repr(T)` · `@align(N)` · `@packed` · `@offset(N)` · `@endian(…)` · `@niche(…)` | type / field | Semantic → Codegen (lowering §5.1) | Type System §8 |
 | **contract** | `@require(pred)` | type | Semantic (comptime) | Type System §8 (`require`) |
-| **contract** | `@owning` | type (declaration) | Semantic | Memory §5.9 — marks a **root owning value** (strict linearity: consumed exactly once; non-copyable) (MEM-2) |
+| **contract** | `@owning` · `@owning(Mechanism.region)` | type (declaration) | Semantic | Memory §5.9 — marks a **root owning value** (strict linearity: consumed exactly once; non-copyable) (MEM-2); with the argument, a **region-owning** one: non-copyable, but it may be dropped unless a type argument is owning (MEM-16) |
 | **contract** | `@convert` | function (one parameter) | Semantic (comptime) | Type System §4.6 — conversion-constructor for `T(v)` (TYP-6) |
 | **abi** | `@abi(value)` | function | Semantic | Functions §6; ABI appendix |
 | **codegen** | `@inline` | function | Semantic | Codegen §3.5 — substituted at every direct call site (no `call`, no symbol unless its address is taken/`@export`ed); ill-formed on a recursive function (CG-10) |

@@ -402,7 +402,8 @@ System §7), `char(n)`'s code-point check (§3.2), a container's own bounds chec
 `comptime if verify.checked { … }`, comptime-present in a checked context and
 comptime-absent inside `unchecked`. This is a **convention of the prelude**, relied on by
 users: a checked operation from the prelude responds to `unchecked` (the every-mode traps — `@alloc`
-exhaustion, §5.2.1, the release of a `Vec` of an owning `T`, §6, a failed write of `print`,
+exhaustion, §5.2.1, the release of a `Vec` of an owning `T` or of a `HashMap` with an owning `K`
+or `V`, §6, a failed write of `print`,
 §2.7, and the growth of `push` / `push_str` / `HashMap`'s `insert` and `replace` on allocation
 failure, §6 — are not checked
 operations in this sense). A library check that
@@ -1027,10 +1028,16 @@ allocators), specified when first built (MEM-4 fixes the shared shape).
 ### 6. alloc-tier types
 
 Available **only given an allocator** (Stdlib §1); forbidden under `no_alloc`. Each is
-parameterized by an allocator (via `@alloc` on its storage), and its growth cost is
-visible (I2).
+**region-backed** (MEM-16): its constructors take the allocator as `a : ptr(mut Arena)`, a concrete
+allocator parameter, elidable from the ambient (Functions §5.5; MEM-15), and its storage lies in
+that arena; its growth cost is visible (I2). A container over any other allocator — a user
+allocator, or a future `gen` / `system` one (§5.2) — is not expressible in v1; an allocator-generic
+form (`Vec(T, A)`) is additive (I10). Each type is declared **`@owning(Mechanism.region)`** (Memory
+§5.9): non-copyable, and **region-owning** — droppable without `free`, its buffer returning when
+the arena is closed — unless one of its type arguments is owning (below).
 
-- **`Vec(T)`** — a growable contiguous sequence, **`@owning`** for every `T` (below; MEM-12).
+- **`Vec(T)`** — a growable contiguous sequence, **`@owning(Mechanism.region)`** for every `T`
+  (below; MEM-12, MEM-16).
   v1 operations: `new` / `with_capacity(n)` / the release `free`;
   `len` / `capacity` / `is_empty`; `push(v)` (no result) / `try_push(v)` → `Result(usize, AllocError)` /
   `pop` → `Option(T)`;
@@ -1102,7 +1109,8 @@ visible (I2).
   `at_ptr` / `at_mut` is the general question of an owning place reached through a pointer,
   open as spec#97, and so is a whole-element move or store through the sub-slice
   `self[a..b]` → `[T]`, whose elements are places reached through a view. `Vec(T)` is itself
-  owning for every `T` and released by `free` (below; MEM-12).
+  owning for every `T`; with an owning `T` it is strictly owning and released by `free` (below;
+  MEM-12, MEM-16).
 
   **Releasing a `Vec` of an owning `T` (STD-11).** For an owning `T`, `free`, `clear` and
   `truncate(n)` require the elements they would discard to be **gone** already: the caller drains
@@ -1115,15 +1123,18 @@ visible (I2).
   `typeinfo(T).owning` (§4.1; STD-12): the three guard the check with `comptime if
   typeinfo(T).owning`, so for a non-owning `T` — `Vec(u8).free()` — no check is emitted (I2). So a
   `Vec(Fd)` is released by popping each element and consuming it, then calling `v.free()` on the
-  empty vector. What else an owning `T` needs is open:
+  empty vector. An owning `T` of either kind (Memory §5.9) makes the `Vec` strictly owning
+  (MEM-16), so the drain and the `free` are both required: `Vec(String)` is drained like `Vec(Fd)`. What else an owning `T` needs is open:
   `try_push`'s failure path (the moved-in element on `Err`) and `get` /
   `iter`, spec#96.
-- **`String`** — a growable UTF-8 buffer (the alloc-tier counterpart of `str`), **`@owning`**
-  (below; MEM-12). v1 operations: `new` / `with_capacity(n)` / `from_str(s)` / the release
+- **`String`** — a growable UTF-8 buffer (the alloc-tier counterpart of `str`),
+  **`@owning(Mechanism.region)`** with no type argument, so always region-owning (below; MEM-12,
+  MEM-16). v1 operations: `new` / `with_capacity(n)` / `from_str(s)` / the release
   `free`; `push(c: char)` / `push_str(s)` (no result) and `try_push(c)` / `try_push_str(s)` (each →
   `Result(usize, AllocError)`); `byte_len` / `is_empty`; `as_str` → `str` / `chars`
   (Iterator) / `clear`. Maintains the UTF-8 invariant.
-- **`HashMap(K, V)`** — a hash map. v1 operations: `new` / `with_capacity(n)`;
+- **`HashMap(K, V)`** — a hash map, **`@owning(Mechanism.region)`** (below; MEM-16). v1
+  operations: `new` / `with_capacity(n)` / the release `free`;
   `insert(k, v)` (no result; ill-formed for an owning `V`, below) /
   `replace(k, v)` → `Option(V)` (the displaced value, `None` for a new key) /
   `try_insert(k, v)` → `Result(Option(V), AllocError)` /
@@ -1157,15 +1168,33 @@ that points to `replace(k, v)`, which hands the displaced value to the caller. E
 `try_insert`'s `Ok` arm is the value it replaced, `Option(V)` (`None` for a new key); this fixes the success types unambiguously for an
 independent implementation (FND-3).
 
-**`Vec(T)` and `String` are owning (MEM-12).** Each is declared **`@owning`** (Memory §5.9),
-`Vec(T)` for every `T`: a value of either is non-copyable (`b := a` moves it) and is consumed
-exactly once on every normal exit path — by **`free`**, `free(in self : Vec(T))` /
-`free(in self : String)`, which returns the buffer to the container's allocator, by another
-transfer, or by `forget` (a deliberate leak). A missing release and a use after `free` are
-compile-time errors of the linearity checker, as for an `Arena` (§5.2.1). Every other operation
+**`Vec(T)`, `String` and `HashMap(K, V)` are owning and region-backed (MEM-12, MEM-16).** Each is
+declared **`@owning(Mechanism.region)`** (Memory §5.9), `Vec(T)` for every `T`: a value of any of
+them is non-copyable (`b := a` moves it), and a use after a move or after `free` is a compile-time
+error of the linearity checker. **`free`** — `free(in self : Vec(T))`, `free(in self : String)`,
+`free(in self : HashMap(K, V))`, each with no result — consumes the container and hands its buffer
+to the arena's protocol `free` (§5.1), which for an `Arena` is a no-op (§5.2.1): it reclaims no
+storage before the arena's `close`. The obligation depends on the instance:
+
+- **region-owning** — `String`, and a `Vec(T)` or `HashMap(K, V)` none of whose type arguments is
+  owning (`Vec(u8)`, `HashMap(str, u64)`): it carries no finalize obligation and MAY be dropped
+  unconsumed, its buffer returning when the arena is closed; `free`, a transfer or `forget` consume
+  it as for any owning value, with the same observable effect as the drop;
+- **strictly owning** — a `Vec(T)` with an owning `T`, a `HashMap(K, V)` with an owning `K` or `V`
+  (`Vec(Fd)`, `Vec(String)`, `HashMap(u64, String)`): it is consumed exactly once on every normal
+  exit path, as an `Arena` is (§5.2.1), and a missing consume is a located diagnostic of the
+  linearity checker; it is released by draining the owning elements, then `free` (STD-11, above).
+
+For a `HashMap(K, V)` with an owning `K` or `V`, `free` and `clear` follow STD-11's rule: while an
+entry is held, each fails through **`trap()`** (§4.1) in **every** verification mode, guarded by
+`comptime if typeinfo(K).owning or typeinfo(V).owning`. With an owning `V` the caller drains the map
+with `remove`, consuming each value; with an owning `K` no v1 operation hands a key back, so how such a
+map is drained is open (spec#226). A `HashMap` with neither owning frees and clears unconditionally.
+
+Every other operation
 that takes a receiver borrows it — by `ptr(Self)` for a read, `in out` or `ptr(mut Self)` for a change
-(Memory §5.9; §1) — so `v.len()` reads `v` without consuming it. A type with a `Vec` or `String`
-field is owning by contagion (Memory §5.9). A call on an owning **value-expression** at a
+(Memory §5.9; §1) — so `v.len()` reads `v` without consuming it. A type with a `Vec`, `String` or
+`HashMap` field is owning by contagion, and region-owning when all its owning fields are (Memory §5.9). A call on an owning **value-expression** at a
 read-only receiver slot gets no temporary and is **ill-formed** (Memory §1.6): `make_vec().len()`
 is written `v := make_vec(); n := v.len(); v.free()`. For a `Vec(T)` whose `T` is owning — now
 including `Vec(String)` and `Vec(Vec(U))` — the owning-element rules above (STD-10) apply, and
@@ -1281,8 +1310,12 @@ A conforming implementation MUST:
 5. provide the **alloc-tier** types of §6 only given an allocator (forbidden under
    `no_alloc`), their bounds checks failing through `trap()` (§6), `Vec(T)` admitting an owning
    `T` with its by-value read, overwriting store and OP-7/OP-8 forms then ill-formed and its
-   element exchanges and scoped element references provided (§6; STD-10), `Vec(T)` and `String`
-   `@owning` and released by `free` (§6; MEM-12), `free` / `clear` / `truncate` over a `Vec` of an
+   element exchanges and scoped element references provided (§6; STD-10), `Vec(T)`, `String` and
+   `HashMap(K, V)` region-backed — constructed over a `ptr(mut Arena)` only and declared
+   `@owning(Mechanism.region)`, non-copyable, droppable without `free` unless a type argument is owning,
+   and released by a `free` with no result that reclaims nothing before the arena's `close` (§6;
+   MEM-12, MEM-16) — `free` / `clear` over a `HashMap` with an owning `K` or `V` trapping in every
+   verification mode while an entry is held (§6; MEM-16), `free` / `clear` / `truncate` over a `Vec` of an
    owning `T` trapping in every verification mode while an element they would discard is held
    (§6; STD-11) and that check guarded by `typeinfo(T).owning`, absent for a non-owning `T` (§4.1, §6;
    STD-12), `push` / `push_str` / `insert` returning nothing and `HashMap`'s `replace` returning
