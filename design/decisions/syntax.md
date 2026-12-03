@@ -226,7 +226,7 @@ for predicates, `@`/UFCS for levers, CT-10), so a definition-site introducer wou
 names while losing the value's role-agnosticism.
 
 ### SYN-9. `_ := expr` is the explicit discard; the lone `_` is not a name — spec#81
-*provenance: refines SYN-1 (identifiers) and SYN-6 (no silent result); reads STD-7 (`print` returns
+*provenance: refines SYN-1 (identifiers) and SYN-6 (no silent result); reads STD-7 (`format` returns
   `Result(usize, IoError)`) and MEM-2 (strict linearity) · spec: Grammar §2.2, §3.1; Functions §3.3;
   Control Flow §3; Stdlib appendix §2.7*
 
@@ -234,10 +234,12 @@ names while losing the value's role-agnosticism.
 whose body ends in a value-expression is ill-formed (Functions §3.3). Since STD-7 `print(…)` returns
 `Result(usize, IoError)`, so `main := fn() { print("hello\n") }` is ill-formed, and the only way to drop
 the value was an unused named binding (`r := print(…)`). No form said "discarded on purpose".
+(Since STD-7's amendment of 2026-12-02, `print` has no result and `main := fn() { print("hello\n") }`
+is well-formed; the chapters' discard examples use `format(std::io::stdout, …)`, which still returns a `Result`.)
 
 **Decision (owner, 2026-11-08).** **`_ := expr` is an explicit discard: `_` is no longer a bindable
 name, may be repeated in one scope, and cannot be read.** It is the form for a procedure body ending in
-`print(…)`, and covers the branching forms of the same question consistently.
+a call with a result, `format(std::io::stdout, …)` (written `print(…)` before STD-7's amendment), and covers the branching forms of the same question consistently.
 
 **Derived (not the owner's wording).** The lone `_` is not an identifier; it stays the wildcard pattern
 and is the discard's target. The discard is a block statement, not an expression, so a block ending in
@@ -257,7 +259,7 @@ back the silent result §3.3 forbids.
 
 **Left open.** The lone `_` in other binding positions — `for _ in`, a projection target, a parameter, `_ : T = e`, module scope — is refused
 for now: spec#114. A final `if`/`match` whose arms are partly value-less: spec#119. The value of a
-deferred expression (`defer print(…)`, spec#113) is settled by SYN-10.
+deferred expression (`defer print(…)` while `print` had a result, before STD-7's amendment; spec#113) is settled by SYN-10.
 
 ### SYN-10. A deferred action with a value is ill-formed — spec#113
 *provenance: follows SYN-9 (the explicit discard) and SYN-6 / Functions §3.3 (no silent result) · spec:
@@ -265,13 +267,15 @@ deferred expression (`defer print(…)`, spec#113) is settled by SYN-10.
 
 **Question.** `defer-stmt ::= "defer" ( expr | block )`, and Memory §5.8 said nothing of the value of
 `defer expr` or `defer { … expr }` when `expr` has one — `defer print("bye\n")`, with `print` returning a
-`Result` since STD-7.
+`Result` since STD-7. (Since STD-7's amendment of 2026-12-02 `print` has no result, so
+`defer print("bye\n")` is well-formed; the chapters' example is `defer { _ := format(std::io::stdout, "bye\n") }`.)
 
 **Decision (owner, 2026-11-09).** **A deferred expression that has a value is ill-formed; write
-`defer { _ := print(…) }` (SYN-9).** Same rule as a procedure body ending in a value (Functions §3.3).
+`defer { _ := format(std::io::stdout, …) }` (SYN-9).** (The decision wrote `print(…)`, which had a
+result before STD-7's amendment of 2026-12-02.) Same rule as a procedure body ending in a value (Functions §3.3).
 
 **Derived (not the owner's wording).** A block is an expression whose value is its final element
-(Grammar §3.1), so `defer { …; print(…) }` is the same case; a block ending in a discard has no value.
+(Grammar §3.1), so `defer { …; format(std::io::stdout, …) }` is the same case; a block ending in a discard has no value.
 
 **Why.** Nothing receives the value, so dropping it is written (I3); a forgotten `Result` in cleanup does
 not go unseen, and the rule is the one procedure bodies already follow.

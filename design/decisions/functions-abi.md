@@ -513,7 +513,7 @@ pack (A), it is **one** tuple argument (B), or the name is **not a value** and t
 for` (a `for` already comptime in a comptime context included). Every other use — a call argument such
 as `inner(args)`, an operand or any other expression, a binding, a store, a return — is ill-formed, with
 a located Semantic diagnostic at the use. The elements the loop binds are values and are used freely.
-`args…` with an ellipsis in the chapters (`print(t, args…)` ≡ `format(stdout, t, args…)`) is
+`args…` with an ellipsis in the chapters (`print(t, args…)` writes what `format(stdout, t, args…)` writes) is
 meta-notation, not a forwarding a program can write.
 
 **Why.** The pack is a compile-time list of arguments, not data the program holds: walking it is the

@@ -880,7 +880,7 @@ cleanup action (an expression or block):
 - they MUST NOT change the computed result of the function;
 - a deferred action **that has a value** is **ill-formed** — an expression with a value, or a
   block whose final element is one (Grammar §3.1): nothing receives the value, so dropping it is
-  written, `defer { _ := print("bye\n") }` (SYN-9), the rule of a procedure body that ends in a
+  written, `defer { _ := format(std::io::stdout, "bye\n") }` (SYN-9), the rule of a procedure body that ends in a
   value (Functions §3.3; SYN-10).
 
 #### 5.9 Copy, move, and linearity

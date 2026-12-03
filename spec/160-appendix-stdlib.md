@@ -357,15 +357,23 @@ distinct from a compile-time-known string, which is just a literal).
   (Grammar §3.1); a result over an owning `E` is consumed like any owning value (Memory §5.9). As the final
   element of the body of a function with no result the call is a value-expression, so that
   body is ill-formed (Functions §3.3): the result is discarded there explicitly
-  (`_ := print("…")`, Grammar §3.1) or bound. A writer returning `Ok(k)` beyond the slice it
+  (`_ := format(w, "…")`, Grammar §3.1) or bound. A writer returning `Ok(k)` beyond the slice it
   was given, and a total past `usize`, are open (spec#82). The hole set is `format`'s: the
   template trigger of Functions §7.1 itself restricts no argument type;
-- **`print("…", args…)`** is **`format` to standard output**: `print(t, args…)` ≡
-  `format(stdout, t, args…)` (the std stream of §7; `args…` is meta-notation for the pack's
-  elements, not a forwarding a program can write, Functions §7.1), with the same template rules — its first
-  fixed parameter is the `str` template — the same hole set, and the same result and failure
-  behaviour: `Result(usize, IoError)`, stopping at the first failed write to standard output
-  (STD-7). It is **hosted only**: it is a
+- **`print("…", args…)`** is **`format` to standard output that returns no value**:
+  `print(t, args…)` writes what `format(stdout, t, args…)` writes (the std stream of §7;
+  `args…` is meta-notation for the pack's elements, not a forwarding a program can write,
+  Functions §7.1), with the same template
+  rules — its first fixed parameter is the `str` template — the same hole set, and the same
+  writes in the same order. It has **no result** (Functions §3.5), so it is a statement
+  anywhere a call is, the final element of a procedure body included:
+  `main := fn() { print("hello\n") }` is well-formed. **Where `format(stdout, …)` would return
+  `Err`, `print` fails through `trap()`** (§4.1; CG-13) at that write, in **every** verification
+  mode: there is no value to return the failure in, so `unchecked` does not drop it, as for
+  `@alloc` exhaustion (§5.2.1). The bytes written before the failed write stay written.
+  The **fallible form is `format(stdout, t, args…)` itself**, which returns
+  `Result(usize, IoError)` and stops at the first failed write (above); there is no separate
+  fallible `print` (STD-7). It is **hosted only**: it is a
   **std-tier** facility (§7), so it does not exist under `freestanding` (Stdlib §1).
 
 The other conveniences over this shape are **additive** (FND-6), each gated on a capability the
@@ -394,8 +402,8 @@ System §7), `char(n)`'s code-point check (§3.2), a container's own bounds chec
 `comptime if verify.checked { … }`, comptime-present in a checked context and
 comptime-absent inside `unchecked`. This is a **convention of the prelude**, relied on by
 users: a checked operation from the prelude responds to `unchecked` (the every-mode traps — `@alloc`
-exhaustion, §5.2.1, and the release of a `Vec` of an owning `T`, §6 — are not checked operations in
-this sense). A library check that
+exhaustion, §5.2.1, the release of a `Vec` of an owning `T`, §6, and a failed write of `print`,
+§2.7 — are not checked operations in this sense). A library check that
 mirrors a member of the built-in family fails through **`trap()`** (§4.1), never `panic`:
 a library-defined numeric type's overflow or division/remainder by zero, `char(n)`'s
 conversion check, and a container's bounds check — `Vec` indexing (§6), the arena's `get`
@@ -1181,13 +1189,15 @@ Explicitly imported (Stdlib §1); forbidden under `freestanding`. The v1 std sur
   **Semantic** diagnostic naming that entry — never a silent empty result.
 - **I/O** — `stdin` / `stdout` / `stderr` byte streams (`read(buf)` / `write(buf)` /
   `flush()`; `stdout` / `stderr` and `File` satisfy the **`Writer`** protocol, §2.7);
-  **`print("…", args…)`** ≡ `format(stdout, "…", args…)` (§2.7);
+  **`print("…", args…)`** — `format(stdout, "…", args…)` with no result, trapping on a failed
+  write (§2.7);
   files: `open(path, mode) → Result(File, IoError)`, then `File.read(buf)` /
   `File.write(buf)` / `File.seek(pos)` / `File.close()`;
 - **time** — `now() → Instant` (wall clock); `monotonic() → Instant` (steady, for
   durations); `Instant.elapsed() → Duration`. No hidden global clock.
 
-All std calls that can fail return `Result(…, IoError)` (no hidden failure, I11/I3).
+All std calls that can fail return `Result(…, IoError)` (no hidden failure, I11/I3), except
+`print`, which traps instead and whose fallible form is `format(stdout, …)` (§2.7; STD-7).
 **`IoError`** is the error of the **std-tier byte streams** (`stdout`/`stderr`/`File`) when they
 satisfy `Writer` (§2.7) — it is *not* the `Writer` protocol's fixed error: a lower-tier sink supplies
 its own tier-appropriate error (an in-memory buffer fails with the base-tier `AllocError`; tier
@@ -1253,10 +1263,12 @@ A conforming implementation MUST:
    (§6; STD-11) and that check guarded by `typeinfo(T).owning`, absent for a non-owning `T` (§4.1, §6;
    STD-12), and the **std** surface
    of §7 only when imported (forbidden under `freestanding`), with all fallible std
-   operations returning `Result` (no hidden failure), and `format` / `print` per §2.7 — the
-   comptime-checked template, the v1 hole set (any other type a comptime error), and the
-   `Result(usize, E)` that writes each fragment completely and stops at the first failed
-   write (STD-5, STD-7);
+   operations but `print` returning `Result` (no hidden failure), and `format` / `print` per
+   §2.7 — the comptime-checked template, the v1 hole set (any other type a comptime error),
+   `format`'s `Result(usize, E)` that writes each fragment completely and stops at the first
+   failed write, and `print` with no result, making `format(stdout, …)`'s writes and failing
+   through `trap()` in every verification mode where that call would return `Err` (STD-5,
+   STD-7);
 6. treat every definition here as **required v1 content** — additive (FND-6) only for
    future growth, not optional (Stdlib §6; Overview §6) — and charge **zero binary
    cost** for unused prelude items (monomorphization + the normative reachability rule of

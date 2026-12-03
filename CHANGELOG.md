@@ -132,6 +132,18 @@ artifact's note that `main` is an ordinary function is gone: `main` is now the e
 default. Rejected: keeping `@abi(entry)` opt-in; an implicit `naked` where `entry` does not apply;
 keeping `"_start"`. (Owner decision, 2026-12-02.)
 
+**Normative — `print` returns nothing and traps if its write fails; `format(stdout, …)` is the
+fallible form (Stdlib appendix §2.7, §3, §7, §8 item 5; Stdlib §4.1; STD-7).** Owner decision,
+2026-12-02. `print(t, args…)` makes the writes `format(stdout, t, args…)` makes and has no result.
+Where that call would return `Err`, `print` fails through `trap()` at that write, in every
+verification mode, and the bytes written before it stay written. So
+`main := fn() { print("hello\n") }`, ill-formed while `print` returned
+`Result(usize, IoError)` (STD-7 with Functions §3.3), is well-formed. `_ := print(…)` is now ill-formed, since a call with no
+result cannot be discarded (Grammar §3.1). `format`'s own `Result(usize, E)` is unchanged, and the
+discard examples in Grammar §3.1, Functions §3.3, Memory §5.8 and Control Flow §9.3 now use
+`format(std::io::stdout, …)`. Rejected: `print` returning `Result` (the 2026-11-08 rule), and a separate
+`try_print` (PRIN-1).
+
 ## 1.13.0 — 2026-12-02
 
 **Normative — comptime type-parameters are inference-only in a call that elides the allocator

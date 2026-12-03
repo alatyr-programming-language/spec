@@ -118,7 +118,8 @@ and **deferred (additive) growth**.
   Concurrency families (atomics, `volatile`, the 20 overflow policy functions, `fma`, `saturating_convert`, the constants
   `NaN`/`Infinity`) enumerated by name and signature in the appendix (STD-1/CC-2/CG-8/CG-9); output: the
   `{}` template `format(w, "…", args…)` over any `Writer` and `print` as `format` to standard output, hosted only
-  (STD-5); `format` returns `Result(usize, E)`, writing every fragment and stopping at the first failure, and a
+  (STD-5); `format` returns `Result(usize, E)`, writing every fragment and stopping at the first failure, `print`
+  returns nothing and traps in every mode on a failed write, its fallible form being `format(stdout, …)`, and a
   hole renders integers, `bool`, `char`, `str` and floats (shortest round-trip), any other type a comptime error
   (STD-7); `Vec(T)` admits an owning `T`, whose element is exchanged (`replace`/`swap`) or lent
   (`scoped` `at_ptr`/`at_mut`), never read by value or overwritten (STD-10; `Vec(T)` and `String` themselves are `@owning`, released by `free`, MEM-12; the rest of the owning

@@ -203,8 +203,8 @@ example, was defined nowhere: no signature, tier or sink.
 **Decision (owner, 2026-11-08).** **(a) The `{}` template is v1**, not additive. **(b) The
 trigger is "the first fixed parameter of type `str`"**, wherever it stands among the fixed
 parameters, which covers `format(w, "…", args…)`. **(c) `print` is defined in Stdlib appendix
-§2.7 as `format` to standard output** — `print(t, args…)` ≡ `format(stdout, t, args…)`, with the
-same template rules and result — **hosted only**: a std-tier facility, absent under
+§2.7 as `format` to standard output** — `print(t, args…)` writes what `format(stdout, t, args…)` writes, with the
+same template rules (its result and failure: STD-7) — **hosted only**: a std-tier facility, absent under
 `freestanding`. The other conveniences (`write_all`, `Display` + derive, `format->String`) stay
 additive.
 
@@ -234,9 +234,9 @@ a comptime-variadic whose first `str` fixed parameter is not its first fixed par
 (`f(x : u32, s : str, args : ...)`) now templates a literal there, so such a function moves that
 `str` into the pack or after another `str` parameter. A second, non-template `print(s : str)`
 beside the template one does not conform (a call `print("{}")` would have two readings);
-compiler#1515 tracks the compiler's. `format`'s own result type and failure behaviour, which
-`print` inherits, and the v1 set of types a hole renders were not decided here (spec#46; decided
-by STD-7); `format`'s tier (base, so injected unqualified) follows from existing text (Stdlib §1;
+compiler#1515 tracks the compiler's. `format`'s own result type and failure behaviour, and the v1 set of
+types a hole renders were not decided here (spec#46; decided by STD-7, which since 2026-12-02 gives
+`print` no result and a trap on a failed write in place of `format`'s `Result`); `format`'s tier (base, so injected unqualified) follows from existing text (Stdlib §1;
 appendix §2.7); `print`'s module
 path is spec#74.
 
@@ -287,9 +287,11 @@ takes an owning operand was spec#106, decided by MEM-13: the relations borrow an
 
 ---
 
-### STD-7. `format` returns `Result(usize, E)`, writes every fragment, stops at the first failure; the v1 hole set — spec#46
+### STD-7. `format` returns `Result(usize, E)`, writes every fragment, stops at the first failure; `print` returns nothing and traps on a failed write; the v1 hole set — spec#46
 *provenance: refines STD-5 (`format` / `print` are v1) and STD-2 (`Writer` and its own error
-  `E`); rewords FN-13's rendering clause · spec: Stdlib appendix §2.7; Functions §7.1*
+  `E`); rewords FN-13's rendering clause; `print`'s result amended 2026-12-02 on CG-13's
+  every-mode `trap()` · spec: Stdlib appendix §2.7, §3, §7, §8; Stdlib §4.1; Functions §3.3,
+  §7.1; Grammar §3.1; Memory §5.8; Control Flow §9.3*
 
 **Question.** With the `{}` template v1 (STD-5), `format(w, …)` had no stated result type, and
 nothing said whether it loops over short writes or stops at a failed one — so a hosted `print`
@@ -300,27 +302,47 @@ bounded fractional part" without the bound, and `print("{}", p)` for a struct ha
 
 **Decision (owner, 2026-11-08).** (1) `format(w, …) -> Result(usize, E)`: it writes every
 fragment completely, looping over short writes, stops at the first failed write and returns it;
-on success, the total byte count. `print` is the same, with `E = IoError`. (2) The v1 hole set:
+on success, the total byte count. (2) The v1 hole set:
 integers, `bool`, `char`, `str` as its bytes, and floats as the shortest decimal that reads
 back to the same value; any other type is a compile-time error until `Display` is provided.
 Consequences, not separate decisions: after a short write, the unconsumed remainder is offered
 again (a writer that keeps returning `Ok(0)` keeps being called); a result over an owning `E`
 is consumed like any owning value, not discarded (Memory §5.9); and, by Grammar §3.1 and
-Functions §3.3, a call to `print` as the final element of a procedure body is a
+Functions §3.3, a call to `format` as the final element of a procedure body is a
 value-expression there and makes the body ill-formed — the result is discarded explicitly
-(`_ := print(…)`, SYN-9), bound or handled. Left open: whether a user brand or `@require` type over a hole type is in the set
+(`_ := format(w, …)`, SYN-9), bound or handled. Left open: whether a user brand or `@require` type over a hole type is in the set
 (spec#99); which `write` calls carry the fragments (spec#100).
 
-**Why.** The result mirrors `Writer.write` and STD-2's `?` story, so a failure is a value the
-caller sees (I3, I11) and the count is kept at no cost; `print` stays exactly `format` to
-stdout, as STD-5 made it. A closed hole set fixes the bytes of every v1 call (FND-3) and
-leaves `Display` additive without changing any v1 program's output (I10).
+**Amended (owner, 2026-12-02): `print` returns nothing and traps if the write fails; the
+fallible form returns `Result`.** `print(t, args…)` makes the writes `format(stdout, t, args…)`
+makes, in the same order, and has no result. Where that call would return `Err`, `print` fails
+through `trap()` at that write, in every verification mode. The bytes already written stay
+written. This replaces the 2026-11-08 rule that `print` returns `Result(usize, IoError)` like
+`format`; `format`'s own result is unchanged. *Derived (not the owner's wording):* the fallible
+form is **`format(stdout, t, args…)`**, which already returns `Result(usize, IoError)`, so there is
+no `try_print` (PRIN-1: it would only save a name). The trap is `trap()` in every mode, not
+`panic`, because it is the `@alloc` exhaustion case: the call has no value to carry the failure,
+so `unchecked` has nothing to fall back to (CG-13, Stdlib §4.1). It has the shape the owner gave
+growth failure the same day (`push` traps when the allocator cannot supply storage, and a
+`try_` sibling returns the failure): the common form traps, and the fallible form returns
+`Result`. `println` is not part of the v1 surface, and none is added.
 
-**Rejected.** *A result without the count* — loses information for no gain. *`print` alone
-traps or ignores a stdout failure* — a hidden failure policy (I3/I11), and `print` would stop
-being `format` to stdout. *`Display` in v1* — it needs the structural derive over `typeinfo`
-and was kept additive by STD-5. *A float with a fixed number of fractional digits* — loses
-values or prints noise; shortest round-trip is exact and minimal.
+**Why.** Under SYN-9 and Functions §3.3, `print` with a result made the first program anyone
+writes, `main := fn() { print("hello\n") }`, ill-formed, and every procedure ending in output had
+to write `_ := print(…)`. The common case writes to a terminal and has no use for the count or the
+error. The failure is not hidden: the trap is specified, so a closed standard output stops the
+program at the failed write and never goes unnoticed (I3, I11), and a program that wants to handle
+the error calls `format(stdout, …)`. For `format` the result mirrors `Writer.write` and STD-2's `?`
+story, so a failure is a value the caller sees and the count is kept at no cost. A closed hole set
+fixes the bytes of every v1 call (FND-3) and leaves `Display` additive without changing any v1
+program's output (I10).
+
+**Rejected.** *A result without the count* — loses information for no gain. *`print` ignores a
+stdout failure* — a failure that goes unseen (I3/I11). *`print` returns `Result` like `format`*
+(the 2026-11-08 rule) — superseded on 2026-12-02 for the reason above. *A separate `try_print`* —
+`format(stdout, …)` already is that form (PRIN-1). *`Display` in v1* — it needs the structural
+derive over `typeinfo` and was kept additive by STD-5. *A float with a fixed number of fractional
+digits* — loses values or prints noise; shortest round-trip is exact and minimal.
 
 **Left open.** The exact text of a float hole (notation, ties, integral values, non-finite and
 signed zero): spec#75. The module paths of the §7 std surface: spec#74 (`format`'s tier,
@@ -478,7 +500,7 @@ a copyable element; MEM-12 has since made `String` and `Vec(T)` `@owning`, so `V
 
 ### STD-11. `free` / `clear` / `truncate` over a `Vec` of an owning `T` require the elements gone, else trap — spec#107
 *provenance: completes MEM-12 (`Vec(T)` owning for every `T`, released by `free`) and STD-10 (an owning
-  element) on Memory §5.9's linearity; refines CG-13 (a third every-mode `trap()`) · spec: Stdlib
+  element) on Memory §5.9's linearity; refines CG-13 (another every-mode `trap()`) · spec: Stdlib
   appendix §3, §6, §8; Stdlib §4.1 · owner decision 2026-11-09,
   spec#107*
 
