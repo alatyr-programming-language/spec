@@ -101,6 +101,18 @@ a generic function's own inference is unchanged, and neither is a parameter of a
 overload resolution is unchanged. The spelled-out form stays valid. Rejected:
 inference from later uses; a default type argument. (Owner decision, 2026-12-02.)
 
+**Normative — `if e is P` and `while e is P` pattern conditions (Control Flow §4.1, §6, §10, §11,
+§12 item 4; Grammar §2.3, §3.7; Tooling §4.3.2, §4.3.3; CF-12, CF-2).** Binding one pattern took a
+two-arm `match` with an empty or exit-only arm. An `if` or `while` condition may now be `e is P`,
+defined by its lowering: `if e is P { A } else { B }` is `match e { P => { A }; _ => { B } }` (no
+`else`: an empty `_` arm), and `while e is P { A }` is `loop { match e { P => { A }; _ => { break } } }`.
+`e` is evaluated once per test; `P` must be refutable; its bindings are in scope in the body only;
+`else if` chains may mix truthy and pattern conditions. `is` is a contextual keyword, binds looser
+than every operator, and `e is P` is not an expression, so it does not combine with `and` / `or` /
+`not`. `comptime if` keeps a truthy condition. The formatter writes `if e is P {` / `while e is P {`
+and never breaks at `is`. `match` stays the general form. Rejected: `is` as a `bool` expression with
+flow-scoped bindings; a reserved keyword; a `let`-style form. (Owner decision, 2026-12-02.)
+
 ## 1.13.0 — 2026-12-02
 
 **Normative — comptime type-parameters are inference-only in a call that elides the allocator

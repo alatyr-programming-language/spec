@@ -541,7 +541,8 @@ A **protocol** is a comptime **shape**: a predicate plus the operations a constr
 requires, checked via §6.1. Language constructs depend on **protocol shapes, not on
 prelude type names** (the principle recorded with the `?` operator):
 
-- a **condition** (in `if` / `while` / `and` / `or`) requires a **truthy** shape;
+- a **condition** (in `if` / `while` / `and` / `or`) requires a **truthy** shape, except a
+  pattern condition `e is P`, whose scrutinee is matched (Control Flow §4.1);
   the prelude's `bool` satisfies it;
 - the **`?`** operator (Control Flow §8.2; the try operator) requires a **tryable**
   shape — "split into success / failure, extract the success, build the early-exit

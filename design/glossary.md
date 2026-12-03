@@ -109,8 +109,14 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   **user** tryable by its **`from_failure`** constructor (the fourth `Tryable` operation, CF-10), the same-type
   case returning the operand verbatim.
 
+- **Pattern condition (`is`)** (CF-12) — an `if` / `while` condition `e is P`: `if e is P { A } else { B }`
+  is `match e { P => { A }; _ => { B } }`, and `while e is P { A }` is
+  `loop { match e { P => { A }; _ => { break } } }`. `P` must be refutable; its bindings are in scope in `A`
+  only. `is` is a contextual keyword; `e is P` is not an expression and does not combine with
+  `and` / `or` / `not` (Control Flow §4.1, §6). `match` stays the general form.
+
 - **Protocol (comptime form)** — a structural contract by which a language construct works with a type, **not**
-  depending on its name: a condition requires *truthy* (`bool` and types providing `is_true`; numeric scalars are **not** truthy — write `n != 0`), `?` requires *tryable* (`Option`/`Result` and
+  depending on its name: a condition requires *truthy* (`bool` and types providing `is_true`; numeric scalars are **not** truthy — write `n != 0`; a pattern condition `e is P` matches instead, CF-12), `?` requires *tryable* (`Option`/`Result` and
   user-defined), `for`/iteration requires an *iterator* (a `next` yielding an *optional* shape — present/absent, no error payload; ranges/slices/arrays and user-defined),
   the comparison operators and `HashMap` keys require *eq*/*ord*/*hash* (derived structurally over `typeinfo`, overridable; a slice or `str` compares by content, STD-4, and so do `Vec(T)` and `String`, STD-6, and a `HashMap` for `==` only, STD-9), and output targets a *writer* (a byte sink, whose `write` returns the writer's **own** tier-appropriate error — `IoError` for a std stream, `AllocError` for an in-memory buffer; never a protocol-fixed error, STD-2) — STD-1.
   Implemented via predicates/`resolves` (CT-4/CT-6); the prelude supplies the canonical types (CF-8).

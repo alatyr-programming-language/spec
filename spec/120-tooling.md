@@ -616,6 +616,10 @@ immediately after an opening `{` or before a closing `}`.
   value, a `struct`/`enum`), preceded by **one** space; the matching `}` is on **its own
   line** at the header's indent. An **empty** block is `{}` (no inner space).
 - `match` arms are `pattern => body`, one space on each side of `=>`.
+- A **pattern condition** (Control Flow §4.1; CF-12) is `if e is P {` / `while e is P {`, one
+  space on each side of `is`, and its pattern is spaced as a `match` arm's pattern; the rest of
+  the `if` or `while` takes exactly the shape it takes with a truthy condition, a value-`if`
+  included (§4.3.3).
 
 ##### 4.3.3 Wrapping (the 100-column rule)
 
@@ -695,6 +699,11 @@ and of the construct's content (never of the input's original line breaks):
   `else if` chain continues at the same indent (`} else if c2 {`), never nesting one level per
   link. A source value-`if` written on one line is laid out this way; there is **no** one-line
   canonical value-`if`.
+- A **pattern condition** `e is P` (Control Flow §4.1; CF-12) is never broken at `is`: an
+  `if` or `while` header that overflows wraps inside its scrutinee or its pattern, each by its
+  own construct's rule (a pattern's argument list as a constructor's fields), and an OR-pattern
+  that still overflows breaks **before** each `|` at one further level, as in a `match` arm,
+  with the block's `{` following the last alternative.
 - A construct is **always multi-line** when its canonical layout has a line break whatever
   the width: a `match` arm list, a `comptime for` arm template and a value-`if` (above), a
   non-empty block — the body of a `fn` value included — whose `}` stands on its own line

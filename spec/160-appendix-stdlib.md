@@ -47,8 +47,8 @@ naming it. The load-bearing protocols:
 #### 2.1 `Truthy` — conditions (`if` / `while` / `and` / `or` / `not`)
 
 A type is **truthy** if it provides `is_true(in self) -> bool`. `bool` satisfies it by
-identity. Conditions (Control Flow §4) and the logical operators (Control Flow §8) take
-a truthy operand.
+identity. Conditions (Control Flow §4) other than a pattern condition `e is P` (Control
+Flow §4.1) and the logical operators (Control Flow §8) take a truthy operand.
 
 The **numeric scalars** (`bitsN`/`uN`/`iN`/`fN`) and `char` **do not** provide `is_true`
 and are therefore **not truthy**: a numeric condition is written with a comparison that

@@ -128,6 +128,11 @@ struct  enum  union  fn  type  mod  abi  dyn
   position immediately before `ptr` (`scoped ptr(T)`, §3.3); elsewhere it is an ordinary
   identifier, and the attribute `@scoped` (§3.6) is unaffected. Two juxtaposed type atoms
   are never otherwise grammatical, so the contextual reading is unambiguous.
+- **`is` is a contextual keyword** (CF-12): it is a keyword **only** immediately after the
+  expression of an `if` or `while` condition, where it begins a pattern condition
+  (`if e is P`, §3.7; Control Flow §4.1); elsewhere it is an ordinary identifier. An identifier
+  directly after a complete expression is never otherwise grammatical, so the reading is
+  unambiguous.
 
 **Reserved for additive growth** (semantics deferred; CC-6): `async`, `await`. They are
 reserved now so adding the feature later does not break programs.
@@ -584,13 +589,14 @@ every entry is `name : type`. There is **no** anonymous `out T` form.
 #### 3.7 Control flow (Control Flow §11; CF-1)
 
 ```ebnf
-if-expr       ::= "if" expr block [ "else" ( if-expr | block ) ]
+if-expr       ::= "if" condition block [ "else" ( if-expr | block ) ]
+condition     ::= expr [ "is" pattern { "|" pattern } ]  (* a truthy condition, or a pattern condition: `if e is P` / `while e is P`, defined as a `match` (Control Flow §4.1, §6; CF-12); `is` is contextual (§2.3) and binds looser than every operator *)
 match-expr    ::= "match" expr "{" match-arm { sep match-arm } "}"
 match-arm     ::= pattern { "|" pattern } "=>" ( expr | block )   (* OR-pattern: alternatives share one body (Control Flow §5.4) *)
                 | comptime-for-arm
 comptime-for-arm ::= "comptime" "for" ident "in" expr "{" match-arm { sep match-arm } "}"  (* unrolls to one copy of its arms per iteration; the collection is comptime (§3.5; Comptime §5.5; CT-9) *)
 loop-expr     ::= "loop" block                          (* + break value → loop is an expression *)
-while-stmt    ::= "while" expr block
+while-stmt    ::= "while" condition block
 for-stmt      ::= "for" ident "in" expr block
 labeled-loop-expr ::= label-attr loop-expr              (* value-bearing structured label; break/continue target (CF §7.1; CF §11); CF-5 *)
 labeled-loop-stmt ::= label-attr ( while-stmt | for-stmt )  (* statement-only structured label; break/continue target (CF §7.1; CF §11); CF-5 *)
@@ -782,7 +788,7 @@ A conforming implementation MUST:
 
 1. **lex** Alatyr per §2 — UTF-8 source; **case-sensitive, underscore-significant**
    identifiers compared by code points as written (§2.2; SYN-1); the
-   keyword set of §2.3 (with `async`/`await` reserved, `in`/`out` contextual); the
+   keyword set of §2.3 (with `async`/`await` reserved, `in`/`out` and `is` contextual); the
    literal forms of §2.4 (with `_` as a non-significant separator); line-only `#`/`##`
    comments with adjacent-line merging and doc-capture (§2.5);
 2. apply the **separator and line-continuation** rules of §2.6 deterministically —
