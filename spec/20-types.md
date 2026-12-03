@@ -1119,7 +1119,9 @@ privilege a fixed built-in set against the uniformity principle (§5.3).
 
 - **struct** — named fields: `Point(x = 1, y = 2)`;
 - **tuple** — positional: `(1, 2)`; the zero-field unit tuple value is `()`;
-- **enum variant** — `Color.Red`, `Option.Some(v)`; the constructor takes **no argument
+- **enum variant** — `Color.Red`, `Option.Some(v)`; a variant of a generic enum written through
+  its unapplied type-function (`Option.None`) takes the type arguments from the slot it fills
+  (Comptime §3.3; CT-15); the constructor takes **no argument
   beyond the variant's declared components**: an argument with no component to bind —
   `T.V(a, b)` for a variant declared with one component, or any argument to a variant
   declared with none — is a Semantic diagnostic, never a construction that silently drops

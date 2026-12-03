@@ -308,6 +308,40 @@ in no runtime parameter's type is written in every call, and one that does is in
 written only through the type-writing binding, together with the allocator (Functions §5.5;
 FN-17).
 
+**Type arguments from the slot (CT-15).** A **variant constructor written through an unapplied
+generic type-function** — `Option.None`, `Option.Some(v)`, `Result.Err(e)`: the `variant-ctor` of
+Grammar §3.4 whose `type-expr` names a type-function without its arguments — takes those arguments
+from the **declared type of the slot** the constructor fills, when there is one. The slots are:
+
+- a binding's annotation, `x : Option(u64) = Option.None` (Declarations §3.1), and a struct field's
+  declared default, `indirect_result : Option(Reg) = Option.None` (Type System §9.4);
+- the place an assignment stores into, `node.next = Option.None`, whose type its own declaration
+  fixes;
+- a parameter at a call, `f(Option.None)` for `f := fn(o : Option(u64))`, and a field or variant
+  component at a constructor, `Node(children = Option.None)`; a component's type is fixed once the
+  enclosing constructor's type is, so `Result.Ok(Option.None)` in a `Result(Option(V), AllocError)`
+  slot fixes both;
+- the function's declared result `-> T`, at `return e` and at the body's final expression
+  (Functions §3.3, §3.4).
+
+The slot reaches the constructor through parentheses, a block's final expression, and the
+non-diverging arms of an `if` or `match` whose value fills it (Control Flow §3): in a function
+returning `Option(u64)`, `return if c { Option.None } else { Option.Some(n) }` is well-formed. The
+slot's type MUST be an instance of the constructor's own type-function (`Option(…)` for
+`Option.None`), else the constructor is ill-formed as any mismatched value is. With the type fixed,
+each argument is checked against its variant component exactly as at a parameter (Declarations
+§3.1), so a literal takes the component's type as its context: `x : Option(u8) = Option.Some(200)`.
+
+A parameter whose declared type mentions a type-parameter of the callee that the call has not
+written is **not** a slot: the slot rule never feeds a generic function's own inference, which stays
+the rule above. Nor is a parameter of an **overload set** (Functions §1.4): that call is resolved by
+its argument types only, so its arguments are typed without a slot first. With **no** slot — an inferred binding `x := Option.None`, an operand of an
+operator, a `match` scrutinee — the constructor's type arguments are inferred from its arguments by
+the rule above (`Option.Some(n)` with `n : u64` is `Option(u64)`), and a constructor whose
+arguments do not determine them, `Option.None` there, is a located **Semantic** diagnostic naming
+the type-function, never a default. Writing the arguments, `Option(u64).None`, stays well-formed
+everywhere.
+
 #### 3.4 Lowering
 
 Monomorphization is the lowering rule (I1): the compiler emits one concrete
@@ -778,7 +812,8 @@ Normative notes:
   failure an error.
 - Generic instantiation uses **call syntax**, not angle brackets: a type-function
   applied to arguments yields a `type` (§3.1); a generic-function call infers
-  comptime type-parameters where determinable (§3.3).
+  comptime type-parameters where determinable (§3.3), and a variant constructor written
+  through an unapplied type-function takes its type arguments from its slot (§3.3; CT-15).
 
 ---
 
@@ -805,7 +840,10 @@ A conforming implementation MUST:
 5. implement generic types as memoized comptime type-functions and generic
    functions by monomorphization, with no runtime dispatch and no surviving type
    parameters; key a `require(U, pred)` type by its immediate `U`, callable identity,
-   and comptime capture values (§3; Type System §8.1);
+   and comptime capture values; and give a variant constructor written through an unapplied
+   type-function the type arguments of the slot it fills, inferring them from its arguments only
+   where no slot exists and rejecting it with a located diagnostic where neither determines them
+   (§3; Type System §8.1);
 6. treat constraints as ordinary `fn(type) bool` predicates with no separate trait
    machinery, localize an explicit-constraint violation to the use site, and fail a
    structural mismatch at instantiation with a diagnostic (§4);

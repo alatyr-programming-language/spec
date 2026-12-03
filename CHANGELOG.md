@@ -85,6 +85,22 @@ the allocator independently; no elision for a generic callee. Still open: a call
 type-writing binding and a reading are both viable, partial writing and a named type-parameter
 (spec#206); a comptime non-type parameter (spec#208). (spec#201.)
 
+**Normative — a generic variant constructor takes its type arguments from the slot it fills
+(Comptime §3.3, §10, §11 item 5; Type System §9.3; Declarations §3.2; CT-15, CT-3).** Comptime
+§3.3 inferred a type-parameter only from argument types, so `Option.None`, `Result.Err(e)` and
+`Result.Ok(v)` had to spell out their type even where the slot declares it, and the ABI appendix §1
+and Manifest appendix §3 already wrote `= Option.None` forms that rule left untyped. A variant
+constructor written through an unapplied type-function now takes the type arguments from the slot
+it fills: a binding's annotation or a field's default, an assignment's place, a parameter or
+component at a call or constructor, and the function's declared result at `return` and at the
+body's tail, through parentheses, a block's tail and the value arms of `if`/`match`. So
+`return Option.None` in a function returning `Option(u64)` is well-formed. With no slot the type
+arguments are inferred from the arguments; if neither determines them, it is a located Semantic
+diagnostic. A parameter typed by a callee type-parameter the call has not written is not a slot, so
+a generic function's own inference is unchanged, and neither is a parameter of an overload set, so
+overload resolution is unchanged. The spelled-out form stays valid. Rejected:
+inference from later uses; a default type argument. (Owner decision, 2026-12-02.)
+
 ## 1.13.0 — 2026-12-02
 
 **Normative — comptime type-parameters are inference-only in a call that elides the allocator

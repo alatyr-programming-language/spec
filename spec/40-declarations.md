@@ -186,8 +186,9 @@ declaration is ill-formed.
 
 `T` is **inferred from the type of `value`**. Inference is **local** — from the
 initializer alone — not bidirectional or whole-program. A `value` whose type is not
-determinable on its own (e.g. a literal that needs a non-default type, §3.4) MUST be
-annotated.
+determinable on its own (e.g. a literal that needs a non-default type, §3.4, or
+`Option.None`, whose type arguments come only from a slot, Comptime §3.3) MUST be
+annotated, or written with its type arguments (`Option(u64).None`).
 
 A bare integer literal is determinable on its own: with no context it takes the documented
 default of §3.4, so `x := 5` is well-formed and `x` has the target's native signed

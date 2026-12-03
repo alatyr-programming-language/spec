@@ -242,6 +242,14 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   `-128 : i8` accepted), `unchecked` changing nothing (`unchecked (0 - 1)` is the constant expression `0 - 1`); a floating-point one is evaluated per operation in
   its context's IEEE format (Comptime §1.1; CT-14). Where an immediate is accepted it is an immediate.
 
+- **Slot (of a generic variant constructor)** (CT-15) — the declared type a value fills: a binding's
+  annotation or a field's default, an assignment's place, a parameter or component at a call or
+  constructor, the function's declared result at `return` and at the body's tail — reached through
+  parentheses, a block's tail and the value arms of `if`/`match`. A variant constructor written through
+  an unapplied type-function (`Option.None`) takes its type arguments from it; with no slot, from its
+  arguments; otherwise it is a diagnostic (Comptime §3.3). A parameter typed by a callee type-parameter
+  the call has not written is not a slot, nor is a parameter of an overload set (Functions §1.4).
+
 - **Encodable set** (CG-18) — the values an instruction form encodes in an immediate slot or an
   integer `at(…)` field, given per architecture by the arch table: a signed or unsigned range, a bitmask
   pattern or a rotated immediate (`disp` −2³¹ … 2³¹−1 and `movb`'s immediate −128 … 127 on x86_64). An

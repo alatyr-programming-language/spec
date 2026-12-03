@@ -64,7 +64,54 @@ need **no separate machinery**. A **generic type** is just a comptime function r
 `Vec(u8)` twice is the *same* type (TYP-4). A **generic function** is a function with comptime
 parameters, **monomorphized** per set of comptime arguments — zero-cost, no dynamic
 dispatch (I2). Comptime type parameters are **inferred** from runtime-argument types where
-determinable (`max(x, y)` infers `T`), so the generality is free at the call site.
+determinable (`max(x, y)` infers `T`), so the generality is free at the call site. A variant
+constructor written through an unapplied type-function (`Option.None`) also takes its type
+arguments from the slot it fills (CT-15).
+
+### CT-15. A generic variant constructor takes its type arguments from the slot it fills
+*provenance: refines CT-3 (inference from argument types only) on CT-14 (a literal is checked
+against its context type) · spec: Comptime §3.3, §10, §11 item 5; Type System §9.3; Declarations
+§3.2 · owner decision 2026-12-02, after the decision audit*
+
+**Question.** CT-3 inferred a comptime type-parameter only from the types of runtime arguments.
+A variant whose arguments do not mention the parameter — `None`, `Err(e)` for `Result`'s `T`,
+`Ok(v)` for its `E` — therefore had to spell its type out in full even where the slot it fills
+declares that type: `return Result(usize, AllocError).Err(AllocError.SizeTooLarge)` in a
+function returning `Result(usize, AllocError)`. The spec also contradicted itself: the ABI
+appendix §1 declares `indirect_result : Option(Reg) = Option.None`, and the Manifest appendix §3
+lets the override fields use `Option.None`, forms Comptime §3.3 gave no type.
+
+**Decision (owner, 2026-12-02).** **A variant constructor written through an unapplied generic
+type-function takes the type arguments from the declared type of the slot it fills: an
+annotated binding or field default, an assignment's place, a parameter or component at a call or
+constructor, and the function's declared result at `return` and at the body's tail. With no
+slot it falls back to CT-3's inference from its arguments; if that does not determine them
+either, it is a located diagnostic.** The slot reaches the constructor through parentheses, a
+block's tail and the arms of an `if`/`match` whose value fills it.
+
+**Why.** The omitted type is declared and visible in the package, at the slot's own
+declaration, so leaving it out at the constructor hides nothing (PRIN-3/PRIN-4). It is read off
+a declared type, never inferred from values or from later uses, so the meaning is fixed by the
+text (I1) and no phase or whole-program inference enters (CT-7). It is the rule CT-14 already
+applies to a literal, extended to the one constructor family whose arguments cannot carry the
+type. The form is everywhere in real code: 1071 fully spelled `Option(…)`/`Result(…)` `None` /
+`Err` / `Ok` sites in the compiler's `src`, `lib` and `test`, 353 of them `return Option(…).None`.
+The explicit form stays valid (PRIN-5), and the change is additive: nothing well-formed before
+changes meaning (I10).
+
+**Scope.** The rule types a **constructor**, not a call: a parameter whose type mentions a
+type-parameter the call has not written is not a slot, so a generic function's inference stays
+CT-3's, and FN-17's rule for which type-parameters a call writes is untouched. Nor is a parameter of
+an overload set: Functions §1.4 resolves that call by its argument types only, so a slot there would
+be circular, and `f(Option.Some(5))` over `f(Option(i64))` / `f(Option(u8))` resolves as before. The Grammar's
+bracket classification, decided "never by the expected type" (Grammar §3.4), is about whether a
+bracket form is a type or an array, not about a constructor's type arguments, and stays.
+
+**Rejected.** *Inference from argument types only* (CT-3 as it stood) — the cost above, and the
+appendices' own examples were ill-formed under it. *Inferring from later uses* (bidirectional or
+whole-function inference) — the type would depend on code after the constructor, against I1 and
+the local inference of Declarations §3.2. *A default type argument* for an undetermined
+constructor — a silent guess (FND-3).
 
 ### CT-4. Constraints are comptime predicates — no trait/interface machinery
 *spec: Types §generics, Comptime §6*
