@@ -62,7 +62,7 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   bounds check (`Vec` indexing, the arena's `get`), so `xs[10]` fails alike for an array and a
   `Vec`; `clamp` with `lo > hi`; and, in every mode, an `@alloc` that cannot allocate, and `free` / `clear` /
   `truncate` on a `Vec` of an owning `T` still holding an element they would discard (STD-11), and `push` / `push_str` /
-  `HashMap`'s `insert` and `replace` that cannot grow (STD-13). `panic` is the failure of
+  `HashMap`'s `insert` and `replace` that cannot grow (STD-13), and `print` whose write fails (STD-7). `panic` is the failure of
   ordinary library logic (an explicit assertion, `unwrap` on `None`).
 
 - **Raw union / member payload / definitely active** (TYP-11) — a **raw union** is an
