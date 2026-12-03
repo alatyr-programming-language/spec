@@ -113,6 +113,25 @@ than every operator, and `e is P` is not an expression, so it does not combine w
 and never breaks at `is`. `match` stays the general form. Rejected: `is` as a `bool` expression with
 flow-scoped bindings; a reserved keyword; a `let`-style form. (Owner decision, 2026-12-02.)
 
+**Normative — the entry declaration carries `@abi(entry)` without writing it, and `entry`
+defaults to `"main"` (ABI appendix §3.3, §7 item 3; Manifest appendix §3.1, §3.2, §3.7; Tooling
+§2.2, §4, §4.1, §7 items 5 and 7; Functions §6.4, §10 item 7; TOOL-31, TOOL-12, FN-12, TOOL-3,
+TOOL-7, TOOL-14).** The per-target entry
+prologue ran only on a declaration written `@abi(entry)`, and an entry with no selector was left
+undefined. Wherever `@abi(entry)` applies — `startup = raw` on a hosted machine, `kind`
+`executable` or `object`, outside `no_abstractions` — the declaration `Target.entry` names now
+carries it implicitly; writing it is allowed and `@abi(naked)` opts out. The default `entry` is
+`"main"`, so `main := fn() -> i32 { … }` is a complete program whose result is the exit status,
+and `main := fn() { … }` exits with `0`. In any build where `entry` applies, a selector on that
+declaration that is neither `entry` nor `naked` is a located Semantic diagnostic: an explicit
+calling convention, or no `@abi` on `Machine.Bare` or under `no_abstractions`, where the entry is
+written `@abi(naked)` (`Container.com` defaults to `naked` already). **Migration:** a
+program whose entry is `_start` either renames it to `main` or states `entry = "_start"`; either
+way an unmarked entry that ends in `exit(…)` keeps working under the implicit prologue. The test
+artifact's note that `main` is an ordinary function is gone: `main` is now the excluded entry by
+default. Rejected: keeping `@abi(entry)` opt-in; an implicit `naked` where `entry` does not apply;
+keeping `"_start"`. (Owner decision, 2026-12-02.)
+
 ## 1.13.0 — 2026-12-02
 
 **Normative — comptime type-parameters are inference-only in a call that elides the allocator

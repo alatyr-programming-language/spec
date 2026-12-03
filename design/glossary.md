@@ -508,13 +508,14 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   **hosted vs freestanding** (a property of `os`). `Os.none` admits only `raw`.
 
 - **Entry point** (TOOL-12; FN-12) — the declaration a process starts in, named by `Target.entry` as
-  an **Alatyr path** (default `"_start"`, the root module's), never as a raw linker symbol: the
+  an **Alatyr path** (default `"main"`, the root module's), never as a raw linker symbol: the
   toolchain derives the symbol that declaration emits (Modules §6.1 / `@export("exact")`) and states
   it to the linker explicitly. Its frame is written either by hand — **`@abi(naked)`**, the applicable form
   on `Os.none`/`Container.com` and under `no_abstractions` — or by the compiler's **per-target entry
   prologue**, `@abi(entry)` (ABI appendix §3.3), which captures the platform's entry state into the
   documented `alatyr_entry_state` static (so `args`/`env` work), calls the body, and terminates the
-  process with its result. Under `startup = libc` neither applies: the platform's start-up calls a
+  process with its result. Wherever `@abi(entry)` applies, the entry declaration carries it **without
+  writing it**, and `@abi(naked)` opts out (TOOL-31). Under `startup = libc` neither applies: the platform's start-up calls a
   function the program supplies by exact name (`main`, or the `subsystem` form on PE).
 
 - **Manifest handle** (TOOL-3; TOOL-15) — the **binding name** of the package's single `Package`

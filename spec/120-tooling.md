@@ -86,12 +86,13 @@ name is each target's `output` — whose **default base is that same binding nam
     fits every target: `Container.com` admits only `executable`, and `Os.none` — having no
     dynamic loader — admits everything but `shared_lib` (Manifest §3.2);
   - **`entry`** — the entry point, given as an **Alatyr path** to a declaration
-    (default `"_start"`, the root module's; `"boot::start"` names `start` in
+    (default `"main"`, the root module's; `"boot::start"` names `start` in
     `‹source_dir›/boot.al`). The toolchain derives the **linker symbol** that
     declaration emits (Modules §6.1, or its exact `@export("…")`, Modules §6.3) and passes it
     to the linker explicitly; a path naming no declaration is a **Codegen**-stage
     diagnostic raised before the linker runs, spanned on the manifest's `entry = …`
-    (TOOL-12);
+    (TOOL-12). That declaration carries `@abi(entry)` without writing it wherever the
+    selector applies, and `@abi(naked)` opts out (ABI appendix §3.3; TOOL-31);
   - **`startup`** — a field of the **hosted** `machine` variants: `raw` (the default:
     **no** platform start-up objects and no implicit libc; the process entry is what
     `entry` names) or `libc` (the platform's start-up objects **and** libc are linked; they
@@ -414,7 +415,7 @@ Commands: **`new`** / **`build`** / **`run`** / **`test`** / **`check`** / **`pl
   directory (submodules still resolve by path, Modules §1) and `target_dir` resolves
   beneath it — while that root file is **excluded** from module-path scanning, exactly as a
   manifest file is (Manifest §3.8), so it is not also a module by its own stem. Then:
-  `kind = executable`, `startup = raw`, `entry = "_start"`, the artifact base = that file's
+  `kind = executable`, `startup = raw`, `entry = "main"`, the artifact base = that file's
   **stem** (TOOL-11), the host triple, and the `debug` profile unless `--profile` /
   `--release` says otherwise. Artifacts land under that `target_dir` like any other build
   unless `-o` names one; an implementation MAY instead use a temporary location, which it
@@ -526,8 +527,8 @@ attribute as a top-level item (Declarations §2.3; Grammar §3.2; TOOL-5):
   into it**. This
   mirrors `build`/`run` ignoring `@test` items: each artifact excludes what belongs to the
   other, so a program that declares its own entry is testable without a symbol collision.
-  Nothing else changes: `main` and every other item are ordinary functions, linked when a
-  test (or something a test calls) reaches them under the normal reachability rules.
+  Nothing else changes: every other item is an ordinary function, linked when a test (or
+  something a test calls) reaches it under the normal reachability rules.
 - **Isolation and outcome** (I11). Each test runs **in isolation** so a failing one does
   not prevent the others (one process per test): a **trap** — a failed `assert`, an
   overflow/bounds trap, or `panic` — is observed as **that** test's **failure**. A void test
@@ -896,7 +897,7 @@ A conforming implementation MUST:
 5. discover `package.al` by searching **upward** from the working directory (the first
    found fixes the package root), or accept a **bare file list** as a fully-specified
    manifest-less build (first file = root module, `kind = executable`, `startup = raw`,
-   `entry = "_start"`, artifact base = that file's stem, host triple, `debug`), rejecting
+   `entry = "main"`, artifact base = that file's stem, host triple, `debug`), rejecting
    a file list combined with `--manifest`, and rejecting an invocation with neither (§4;
    TOOL-14);
 6. name each artifact per **TOOL-11** — the manifest binding's name (or the root file's
@@ -909,7 +910,8 @@ A conforming implementation MUST:
    before the linker runs; honor `startup` (`raw` = no start-up files and no implicit
    libc; `libc` = start-up files + libc own the entry, so `entry` is not applicable;
    `Os.none` admits only `raw`), and support **`@abi(entry)`** where the container defines
-   an entry contract (§2.2; TOOL-12/FN-12; ABI appendix §3.3);
+   an entry contract, implicit on the declaration `Target.entry` names, whose default is
+   `"main"` (§2.2; TOOL-12/FN-12/TOOL-31; ABI appendix §3.3);
 8. write the **build plan** on `--plan` (and as the sole output of `plan`) in the normative
    record format of §4.2 — `meta` / `artifact` / `dylib`, deterministically ordered and
    byte-identical for one build input, with each artifact's derived **install path** — as

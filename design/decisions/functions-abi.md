@@ -446,7 +446,8 @@ rather than inferred (I1: the cost and the shape are predictable from the source
 records is a **named, documented static**, emitted only when `args`/`env` are reachable, so the cost is
 visible and zero when unused (I2/I3).
 
-The selector is **opt-in and visible at the declaration**: `@abi(naked)` remains available and remains the
+The selector is **opt-in and visible at the declaration** (*amended by TOOL-31:* on the declaration
+`Target.entry` names it is implicit wherever it applies, and `@abi(naked)` opts out): `@abi(naked)` remains available and remains the
 right choice for freestanding entries, where the reset vector, the stack pointer and the linker script are
 the programmer's business and no generic prologue could be correct. Because `@abi(entry)` is what saves the
 entry state, `args`/`env` are available exactly when the program's entry carries it — an `@abi(entry)` entry
@@ -455,7 +456,8 @@ result.
 
 **Rejected.** A stdlib-linked crt0 that calls a magic `main` — hidden code in the artifact (I3), and it
 forces a runtime on programs that want none; it also re-creates the `_start`/`main` name coupling TOOL-12
-removed. Leaving every entry `naked` and dropping `args`/`env` to additive — the platform state is available
+removed. (*Amended by TOOL-31:* `main` is now the default `entry` name; what stays rejected is the
+stdlib crt0, since the prologue `@abi(entry)` emits is per-target and documented, not a linked runtime.) Leaving every entry `naked` and dropping `args`/`env` to additive — the platform state is available
 only at entry, so dropping the prologue drops the capability permanently, and each program would re-derive
 three platform contracts by hand. A dedicated `@entry` **attribute** instead of an ABI selector — the thing
 being selected *is* a lowering mode for a function's frame and return, which is precisely what `@abi`

@@ -130,7 +130,7 @@ and **deferred (additive) growth**.
   per-module compilation + the output-neutral content-addressable cache / incremental build (TOOL-6).
   Build defaults: the artifact name — the manifest binding plus the `kind`×`container` affix (TOOL-11);
   the entry point as an Alatyr path + the `startup` mode `raw`/`libc` (TOOL-12) with the per-target
-  entry prologue `@abi(entry)` (FN-12); fixed project paths + the `target_dir` layout + CLI-only
+  entry prologue `@abi(entry)` (FN-12), implicit on the entry declaration, default `main` (TOOL-31); fixed project paths + the `target_dir` layout + CLI-only
   relocation (TOOL-13); upward manifest discovery + the manifest-less invocation (TOOL-14); and symbol
   emission per artifact `kind` with `target.kind` visible to source (MOD-13), and the manifest handle's
   status — package-wide by down-tree privacy, never `pub`, clashing with a same-named module (TOOL-15).
