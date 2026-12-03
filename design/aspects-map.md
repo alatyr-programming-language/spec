@@ -67,8 +67,9 @@ and **deferred (additive) growth**.
   overload set rather than shadowing it, FN-15), ABI=comptime value + passing modes + defaults/named + variadics (FN-5;
   a non-literal argument in a comptime-variadic's template place — its first fixed `str` parameter — is a valid,
   untemplated call, FN-13/STD-5; a comptime-variadic's pack name is not a value, only a `comptime for`
-  collection, FN-14; a short call that could omit either an elided allocator or a defaulted parameter
-  is ill-formed, FN-16; the callee's signature decides which comptime type-parameters a short call
+  collection, FN-14, or forwarded whole as the trailing argument to a comptime-variadic, a template
+  parameter forwarded beside it counting as its call's literal, FN-18; a short call that could omit
+  either an elided allocator or a defaulted parameter is ill-formed, FN-16; the callee's signature decides which comptime type-parameters a short call
   writes — one only the `->` result mentions is written in every call, one a runtime parameter's
   type mentions is inferred, and written only together with the allocator, FN-17).
 - `[x]` **7. Control flow.** Raw asm (labels/jumps) + structured (if/match/loop/while/for/

@@ -558,7 +558,8 @@ runtime parameters, in declaration order:
   argument binds the *i*-th parameter that is neither `a` nor an inferable type-parameter.
 
 A reading is **viable** when every positional argument binds a parameter (a trailing variadic
-parameter takes the surplus, §7, and is always bound, possibly to no arguments), no parameter
+parameter takes the surplus, §7, and is always bound, possibly to no arguments — none when the
+call forwards a pack into it, §7.1), no parameter
 is bound both positionally and by name (§5.3), and every parameter it leaves unbound may be
 omitted: an `in` parameter with a default (§5.1), an `out` parameter by projection (§2.3), an
 inferable type-parameter, left to inference (Comptime §3.3), or `a` itself, resolved by steps
@@ -597,8 +598,13 @@ is ill-formed; `g(p, 5, 7)` or `g(ar = p, x = 5)` says the written intent and `g
 the elided one. Where both readings are viable and differ otherwise — the written reading
 omits an `out`, or a variadic takes the difference — and for a callee with several allocator
 parameters, the binding is not settled here (spec#175); nor is the receiver call `recv.f(…)`
-(spec#176). Naming the allocator beside positional arguments, `dk(5, ar = p)`, gives `ar` twice
-and is §5.3's error.
+(spec#176). A **forwarded pack** (§7.1; FN-18) is the callee's whole pack and takes no
+position, so it never takes the difference: the readings are formed over the arguments written
+before it. With `render := fn(fmt : str, a : ptr(mut Arena), args : ...)`, the forward
+`render(fmt, args)` binds `fmt` and elides `a` (both readings bind alike), and
+`render(fmt, ptr(mut ar), args)` has only the written reading. `render("{}", x)`, with the
+trailing argument written out, stays open (spec#175). Naming the allocator beside positional
+arguments, `dk(5, ar = p)`, gives `ar` twice and is §5.3's error.
 
 **Comptime type-parameters in a short call (FN-17).** Whether a call writes a comptime
 type-parameter is decided by the callee's signature, never by the call. A non-inferable one is
@@ -753,19 +759,38 @@ into a **comptime tuple**: the function is **monomorphized** over their types, s
 **type-safe and heterogeneous**, and the body walks them with `comptime for`
 (Comptime §8.3). This is the primary, checked-code variadic.
 
-**The pack name is not a value (FN-14).** The parameter's name (`args` in `args : ...`)
-names the **pack** of trailing arguments, and it MAY appear in the body **only** as the
-collection of a `comptime for` (Comptime §8.3) — `comptime for a in args { … }`, or a `for`
-over it that is already comptime inside a comptime context (Comptime §8.4). **Every other
-use of the name is ill-formed**, with a located Semantic diagnostic at that use: as a call
-argument (`inner(args)`, whatever the callee, another comptime-variadic included), as an
-operand or in any other expression, bound to a name (`t := args`), stored, or returned.
-The element a `comptime for` binds is used like any other value: inside the loop
-`inner(a)` is a call with one argument. A pack is therefore never forwarded: v1 has no
-form that passes a pack's elements on to another call, and `args…`
-with an ellipsis, in this chapter and in the Stdlib appendix (`print(t, args…)` writes what
-`format(stdout, t, args…)` writes, §2.7), is meta-notation for "the pack's elements, in order",
-not source text.
+**The pack name is not a value (FN-14, FN-18).** The parameter's name (`args` in `args : ...`)
+is the **pack**'s name — the trailing arguments the parameter takes — and it MAY appear in the body in exactly two
+positions: as the collection of a `comptime for` (Comptime §8.3) — `comptime for a in args { … }`,
+or a `for` over it that is already comptime inside a comptime context (Comptime §8.4) — and as a
+**forwarded pack** (below). **Every other use of the name is ill-formed**, with a located
+Semantic diagnostic at that use: as an operand or in any other expression, bound to a name
+(`t := args`), stored, returned, or as a call argument other than a forwarded pack. The element a
+`comptime for` binds is used like any other value: inside the loop `inner(a)` is a call with one
+argument. `args…` with an ellipsis, in this chapter and in the Stdlib appendix
+(`print(t, args…)` writes what `format(stdout, t, args…)` writes, §2.7), is meta-notation for "the
+pack's elements, in order", not source text.
+
+**Forwarding a pack (FN-18).** A function's own pack name MAY be written as the **last
+positional argument** of a call whose callee is a comptime-variadic, with no argument after it
+and no other pack in the call. It is ill-formed, with a located Semantic diagnostic, as a named
+argument, before another argument, or to a callee that is not a comptime-variadic (a slice
+variadic, §7.2, a C variadic, §7.3, or a function with no variadic parameter). Where the callee's
+name binds an overload set (§1.4), the call resolves among its comptime-variadic members only, and
+it is ill-formed, with a located Semantic diagnostic, unless exactly one member is
+comptime-variadic. The forwarded pack is **the callee's whole pack** — all the trailing
+arguments its variadic parameter takes (above): its elements are the arguments **as written** at
+the call that built it, in order and with their types and values, and they never bind a fixed
+parameter. The arguments written before it bind the callee's other parameters by §5.3 and §5.5,
+and the pack takes no position among them. With `accum := fn(base : u64 = 40, rest : ...)`, `accum(args)`
+takes `base`'s default; to `fn(base : u64, rest : ...)` the same call is ill-formed (`base`
+missing), whatever the pack holds.
+
+```
+log := fn(fmt : str, args : ...) { print(fmt, args) }
+
+log("x = {}\n", 5)      # prints x = 5: print's call is templated by log's literal
+```
 
 **Format-template shape (the specified trigger).** When a comptime-variadic has a fixed
 parameter of type `str`, its **first fixed parameter of type `str`** — wherever it stands
@@ -793,6 +818,21 @@ changing a valid program's output (I10).
 A comptime-variadic that must take a `str` *without* templating therefore takes it in a
 fixed parameter after its first `str` one, or in the pack (or passes a runtime, non-literal
 value).
+
+**A forwarded template (FN-18).** A call is also templated when the argument to the callee's
+template parameter is the forwarding function's **own template parameter**, that function's
+call was templated, and the same call **forwards that function's pack**. The parameter then
+counts as the original literal, and the template is applied to the forwarded elements; by
+induction the literal reaches any depth of forwarding. In every other case the parameter is a
+non-literal (FN-13): inside `log` above, `print(fmt)` prints `fmt`'s bytes, braces included, and
+`print(fmt, 1)` prints them followed by `1`. The template is **applied only where a pack is
+walked**: a body that walks its pack sees the interleaved `[seg0, arg0, …, segN]`, while a
+forwarded pack carries the elements as written (`args` in `log` is `(5)`). The comptime checks — a
+lone `{` or `}`, a hole count that differs from the argument count — are made at **every**
+templated call, the original and each forwarding one: a call templated by a forwarded template
+parameter repeats the original's checks over the same literal and elements, and a forwarding call
+with a literal of its own is checked over that literal and the forwarded elements. One that fails at a forwarding call
+is located there and names the call that built the pack and the call that gave the literal.
 
 #### 7.2 Slice variadic — the homogeneous case
 
@@ -977,8 +1017,10 @@ A conforming implementation MUST:
 8. provide comptime-tuple variadics (primary), slice variadics (homogeneous), and
    C-variadics only under `@abi(c)` within an `unchecked` grant — forbidden in
    checked code (§7; I11); and reject, with a located Semantic diagnostic, any use of a
-   comptime-variadic's pack name other than as the collection of a `comptime for`
-   (§7.1; FN-14);
+   comptime-variadic's pack name other than as the collection of a `comptime for` or as a
+   forwarded pack — the last positional argument of a call to a comptime-variadic, bound to
+   the callee's whole pack as written, a forwarded template parameter counting as its call's
+   literal only beside the pack (§7.1; FN-14, FN-18);
 9. run `defer` actions on every normal exit including `return`, and introduce no
    hidden control flow, allocation, or copies in calls (§8; I3);
 10. permit a name to bind several function values that differ in **parameter

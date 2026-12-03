@@ -121,7 +121,8 @@ Variadics** are a single trailing-rest parameter, with the comptime-variadic (`a
 a monomorphized heterogeneous comptime tuple) as the main form, a typed rest (`args : ...T`)
 for the homogeneous runtime-slice case, and the C-variadic reserved for FFI under an
 `@abi(c)` context (and forbidden in checked code). A comptime-variadic's pack name is not a value: it
-appears only as a `comptime for` collection (FN-14).
+appears only as a `comptime for` collection (FN-14) or forwarded whole as the trailing argument to
+another comptime-variadic (FN-18).
 
 TYP-12 applies the ordinary `in` rule literally to a checked `@require` predicate while
 preserving the constructor result: one distinct logical by-value argument, classified as
@@ -530,6 +531,10 @@ would give a meaning to is ill-formed under C. A or B, once chosen, could not be
   `inner(x, args)`) need rules of their own. It remains a possible future extension, compatible under
   I10 for the reason above.
 
+**Superseded in part (FN-18, owner decisions 2026-12-02 and 2026-12-03).** The pack name MAY also be forwarded, as the
+last positional argument of a call to a comptime-variadic, where it is the callee's whole pack. Every
+other use stays ill-formed.
+
 ### FN-15. A module-level function named like a base-prelude function joins its overload set — spec#166
 *provenance: refines FN-2 (scope, cross-scope shadowing), FN-7 (overload sets) and SYN-2 (built-ins
   are prelude names); completes MOD-16 · spec: Declarations §6.1, §10 item 7; Functions §1.4, §10
@@ -705,3 +710,102 @@ inferable type-parameters: such a call is bound by count like any other and is i
 count fits a binding above; whether it gets one of its own is spec#206's. Nor is a callee with a
 comptime parameter that is not a type, which is neither a type-parameter nor a runtime parameter
 (spec#208), nor a call that names a type-parameter, `push(ptr(mut v), 5, T = u64)` (spec#206).
+
+### FN-18. A comptime-variadic's pack may be forwarded, as written, as the whole trailing argument (spec#175)
+*provenance: supersedes FN-14 in part (a pack name was only a `comptime for` collection) by its
+  option A, narrowed; refines FN-13 and Functions §7.1's template trigger for a forwarded template;
+  reads FN-16 and spec#175 item 2 · spec: Functions §5.5, §7.1, §10 item 8; Comptime §8.3; Stdlib
+  appendix §2.7 · owner decisions 2026-12-02 (forwarding) and 2026-12-03 (its details)*
+
+**Question.** FN-14 made the pack name not a value, so a function could not pass its trailing
+arguments on: `log := fn(fmt : str, args : ...) { print(fmt, args) }` was ill-formed, and a wrapper
+over `print` or `format` had to walk the pack itself and re-implement the rendering. FN-14 recorded
+spreading (its option A) as a compatible later extension. What a forwarded pack binds, and whether
+the template a call was given reaches the function the pack is forwarded to, were never defined.
+
+**Decision (owner, 2026-12-02; details 2026-12-03).** **`log := fn(fmt : str, args : ...) { print(fmt, args) }` is
+well-formed, and `log("x = {}\n", 5)` prints `x = 5`.** Forwarding passes the arguments as written;
+the format template (Functions §7.1) is applied only where a function walks the pack. A template
+parameter whose own call was templated counts as the template literal when, and only when, it is
+passed together with the forwarded pack; `print(fmt)` alone inside `log` is not reinterpreted, so no
+program valid today changes meaning. A pack may appear only as the whole trailing argument to a
+comptime-variadic callee.
+
+**Derived (not the owner's wording).**
+- *Where the name may stand.* Besides a `comptime for` collection, a function's own pack name MAY be
+  the **last positional argument** of a call whose callee is a comptime-variadic (§7.1), with nothing
+  after it and no other pack in the call. Everything else FN-14 refused stays refused: an operand, a
+  binding, a store, a return, a named argument, a pack before another argument, and a pack passed to a
+  callee that is not comptime-variadic (a slice variadic, §7.2, a C variadic, §7.3, or a fixed-arity
+  function).
+- *What it binds.* "The whole trailing argument" is read as the argument to the callee's variadic
+  parameter — the "trailing arguments" Functions §7.1 says the pack names: the forwarded elements are
+  exactly the callee's pack, in order, and never bind a fixed parameter. The arguments written before
+  the pack bind the callee's other parameters by §5.3 and §5.5, and the pack takes no position among
+  them. So `accum(args)` to
+  `accum := fn(base : u64 = 40, rest : ...)` takes `base`'s default, and the same call to
+  `fn(base : u64, rest : ...)` is ill-formed (missing `base`) whatever the pack holds.
+- *"As written".* The elements are the arguments of the call that built the pack, with their types
+  and values. They are not the segments a template split into: inside `log`, `args` is `(5)`. Were
+  they the segments, the forwarding call's template would split a second time, and a callee that
+  walks its pack would see `[seg0, seg0, arg0, …]`; the elements as written leave one split, at the
+  one place the pack is walked.
+- *An overloaded callee.* A pack has no single type for FN-7's resolution, so to a name that binds
+  an overload set the call resolves among its comptime-variadic members only and is ill-formed unless
+  exactly one member is comptime-variadic. Admitting more is additive.
+- *The template.* A call is templated when the argument to the callee's template parameter (the
+  first fixed `str` one, §7.1) is a comptime string literal, as before, or when it is the forwarding
+  function's own template parameter, that function's call was templated, and the same call forwards
+  that function's pack. The template is then the original literal, applied to the forwarded elements.
+  By induction the literal reaches any depth of forwarding. In every other case FN-13 governs: in
+  `print(fmt)`, `print(fmt, 1)` or `print(s, args)` with `s` another `str`, the value is one fragment
+  and is not split.
+- *Applied where walked; checked at every templated call.* A body that walks its pack with
+  `comptime for` sees the interleaved `[seg0, arg0, …, segN]`, as today. A body that forwards passes
+  the elements as written. The comptime checks (a lone `{` or `}`, a hole count that differs from the
+  argument count) are made at every templated call, the original one and each forwarding one, so a
+  call ill-formed today stays ill-formed. A call templated by a forwarded template parameter repeats
+  the original's checks over the same literal and elements; a forwarding call with a literal of its
+  own (`print("[{}] {}", args)`) is checked over that literal and the forwarded elements. A failure found at a forwarding call is located there and names the call
+  that built the pack and the call that gave the literal.
+
+**spec#175 item 2.** A forwarded pack takes no position, so it is never the "difference" a trailing
+variadic could take. FN-16's readings are formed over the arguments written before it.
+`format(fmt, args)` to `alloc::fmt::format(fmt : str, a : ptr(mut Arena), args : ...)` binds `fmt`
+and elides `a` (both readings bind alike). `format(fmt, ptr(mut ar), args)` has only the written
+reading, since the elided one leaves `ptr(mut ar)` with no fixed parameter to bind. For trailing
+arguments written out, `format("{}", x)`, item 2 **stays open** under spec#175, and the compiler
+refuses that shape with a located diagnostic.
+
+**Why.** A wrapper that adds context to `print` or builds on `format` is the commonest variadic
+program, and under FN-14 it had to duplicate the callee's walk. The compiler's own `std::fmt::print`
+(`lib/std/fmt.al:104-123`) re-walks its pack with `alloc::fmt::display` instead of calling `format`.
+FN-14 kept spreading open exactly for this, and the narrow form taken (one pack, last, into a pack)
+gives meaning only to programs that were ill-formed (I10). Keeping the template on the literal, rather
+than on any `str` value, means a reader sees from the call which string is split (I3). FN-13's
+untemplated reading of a non-literal is unchanged, so no valid program changes output.
+
+**Real code under the decision.**
+```alatyr
+# lib/std/fmt.al:104-116, before: print re-walks its pack itself
+pub print := fn(fmt : str, args : ...) {
+  …
+      mut sb := alloc::strbuf::strbuf(ptr(ar), 64)
+      comptime for x in args {
+        rr := alloc::fmt::display(x, sb)
+        alloc::fmt::trap_oom(rr)
+      }
+  …
+}
+# after: it can forward, and the template reaches format as the literal
+      mut sb := alloc::fmt::format(fmt, ptr(mut ar), args)
+```
+
+**Rejected.** *A forwarded `fmt` is always a template* (any `str` parameter passed beside a pack):
+`log2 := fn(s : str, args : ...) { print(s, args) }` with `s` computed would split a runtime string,
+against FN-13. *The pack spreads anywhere* (`inner(args, x)`, two packs): mixed forms need binding
+rules of their own, and they stay additive. *A pack may bind fixed parameters*: the binding would
+depend on the pack's length per instantiation, and it would reopen spec#175 item 2 for every
+forward.
+
+**Supersedes FN-14 in part.** FN-14's rule stands except for the one position above.

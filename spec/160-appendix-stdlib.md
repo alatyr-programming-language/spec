@@ -324,11 +324,12 @@ distinct from a compile-time-known string, which is just a literal).
   the OS, the two things that place an item in the alloc or std tier (Stdlib §1), and it rides the
   alloc-free layer above, so it exists on a freestanding target too (STD-1).
   Its template is the argument of its **first fixed parameter of type `str`** (the trigger of
-  Functions §7.1; the writer `w` before it is not a `str`). The template is a **comptime string literal**:
+  Functions §7.1; the writer `w` before it is not a `str`). The template is a **comptime string literal**, or a
+  forwarded template parameter that counts as one (Functions §7.1; FN-18):
   `{}` is a **hole** (filled, in order, by the trailing arguments, each rendered by the v1 hole
   set below); `{{` and `}}` are **escapes** for a literal `{` and `}`; a lone `{` or
   `}` is a **comptime error**. The number of `{}` holes **MUST equal** the argument count — a
-  mismatch is a comptime error (never a silently empty hole or a dropped argument). A non-literal
+  mismatch is a comptime error (never a silently empty hole or a dropped argument). Any other non-literal
   template is never split: a non-literal in the template's place is rendered as one fragment
   and the call stays valid (Functions §7.1, FN-13).
 
@@ -362,8 +363,8 @@ distinct from a compile-time-known string, which is just a literal).
   template trigger of Functions §7.1 itself restricts no argument type;
 - **`print("…", args…)`** is **`format` to standard output that returns no value**:
   `print(t, args…)` writes what `format(stdout, t, args…)` writes (the std stream of §7;
-  `args…` is meta-notation for the pack's elements, not a forwarding a program can write,
-  Functions §7.1), with the same template
+  `args…` is meta-notation for the pack's elements; a program forwards a pack by its name,
+  `format(stdout, t, args)`, Functions §7.1, FN-18), with the same template
   rules — its first fixed parameter is the `str` template — the same hole set, and the same
   writes in the same order. It has **no result** (Functions §3.5), so it is a statement
   anywhere a call is, the final element of a procedure body included:

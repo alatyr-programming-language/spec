@@ -36,7 +36,7 @@ resolve design forks. Terms are defined once in **`../glossary.md`**.
 | `foundations.md` | Methodology, conformance, limits, niche | FND-1..13 |
 | `memory.md` | Memory, lifetime, ownership, allocation | MEM-1..16 |
 | `types.md` | Types, layout, branding, construction | TYP-1..19 |
-| `functions-abi.md` | Functions, declarations, ABI | FN-1..17 |
+| `functions-abi.md` | Functions, declarations, ABI | FN-1..18 |
 | `comptime.md` | Comptime, generics, protocols, introspection | CT-1..15 |
 | `operators.md` | Operators, indexing, member access, conversions | OP-1..10 |
 | `control-flow.md` | Control flow, labels, errors (`?`/`!`, Tryable) | CF-1..12 |

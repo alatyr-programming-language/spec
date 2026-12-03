@@ -62,6 +62,19 @@ the arena is closed. `free` stays, returns nothing, and reclaims nothing before 
 and `clear` trap in every mode while an entry is held when `K` or `V` is owning (spec#108). A
 container over another allocator is not expressible in v1 (additive later, `Vec(T, A)`).
 
+**Normative — a comptime-variadic's pack may be forwarded, as written, as the whole trailing
+argument (Functions §5.5, §7.1, §10 item 8; Comptime §8.3; Stdlib appendix §2.7; FN-18,
+superseding FN-14 in part; FN-5 note; glossary; aspects-map).** `log := fn(fmt : str, args : ...)
+{ print(fmt, args) }` is well-formed, and `log("x = {}\n", 5)` prints `x = 5`. The pack name may be
+the last positional argument of a call to a comptime-variadic; its elements are the callee's whole
+pack, as written at the call that built it, and never bind a fixed parameter. A template parameter
+whose own call was templated counts as that literal when, and only when, the same call forwards the
+pack; `print(fmt)` alone is untemplated (FN-13), so no valid program changes meaning. The template is
+applied where a pack is walked, and its comptime checks are made at every templated call. A forwarded
+pack takes no position in FN-16's readings; spec#175 item 2 stays open for trailing arguments written
+out. To an overloaded name a pack resolves only when exactly one member is comptime-variadic. (Owner
+decision, 2026-12-02; its details, 2026-12-03.)
+
 **Normative — `fmt` lays out a value-`if` or `match` whose every branch is a single expression on
 one line when it fits in 100 columns, and wrapped otherwise (Tooling §4.3.2–§4.3.4; TOOL-23,
 TOOL-24; TOOL-2, TOOL-25, TOOL-26 notes; aspects-map).** Before, every `match` and every value-`if`
