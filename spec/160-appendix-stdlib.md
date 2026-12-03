@@ -896,18 +896,17 @@ invalid or unsupported (e.g. not a power of two); `SizeTooLarge` — the size (a
 alignment rounding) exceeds the allocator/implementation limit or overflows `usize`. The
 `no_alloc` limit forbids `@alloc` entirely (Stdlib §5.3).
 
-The protocol above is named **`alloc`**. A function takes an allocator as a parameter of this
-protocol — `in a : ptr(mut alloc)`, or generically `(A : alloc, in a : ptr(mut A))` (an `in`
-pointer to a mutable allocator, monomorphized per concrete type; never `in out`, Functions
-§5.1/§2.2). Within the
+The protocol above is named **`alloc`**. A function takes an allocator as an `in` pointer to a
+mutable allocator — `in a : ptr(mut alloc)`, generically `(A : alloc, in a : ptr(mut A))`, or
+with a concrete allocator type that satisfies this protocol, `in a : ptr(mut Arena)` (the first
+two monomorphized per concrete type; never `in out`, Functions §5.1/§2.2). Within the
 body that parameter **is** the function's ambient allocator, and at a call site it is
 **elidable** (Functions §5.5): the omitted argument is filled from the caller's ambient,
 established by the prelude form **`alloc::with(ar) { … }`** (MEM-5 / Memory §5.2.1). This is a
 convenience over passing the allocator explicitly, not a hidden default — the ambient is an
 explicit lexical binding, and an allocating site with no resolvable ambient is a compile error.
-Only these two spellings make an allocator parameter: one of a concrete allocator type,
-`in a : ptr(mut Arena)`, is an ordinary parameter, never elided and never the ambient (Functions
-§5.5; MEM-15).
+With a concrete allocator type, an elided argument must have exactly that type, `ptr(mut Arena)`;
+an immutable `ptr(Arena)` is not an allocator parameter (Functions §5.5; MEM-15).
 
 #### 5.2 Provided allocators
 

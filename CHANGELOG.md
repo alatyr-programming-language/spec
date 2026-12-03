@@ -49,6 +49,42 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — revision 1.13.0's MEM-15 and FN-17 are superseded; 1.13.0 is not to be pinned or
+targeted.** Together they made the library's main ambient-allocator idiom,
+`alloc::with(ar) { v := vec::with_capacity(u32, n) }`, ill-formed: the library constructors take a
+concrete `a : ptr(mut Arena)`, which 1.13.0's MEM-15 made never elidable, and their element type
+occurs only in the `->` result, which 1.13.0's FN-17 made a call write only together with the
+allocator. The owner revised both decisions in place (2026-12-02); the two entries below state the rules that
+replace them.
+
+**Normative — an allocator parameter is an `in` `ptr(mut X)` with `X` the protocol `alloc`, an
+`A : alloc`, or a concrete type that satisfies `alloc` (Functions §5.5, §10 item 6; Memory §5.2.1,
+§5.4; Stdlib appendix §5.1; MEM-15).** Revised from 1.13.0, where a concrete `ptr(mut Arena)` was an
+ordinary, never-elided parameter. All three kinds are elidable, and within the body each is the
+ambient. With a concrete `X`, the argument the elision supplies must have type `ptr(mut X)`;
+otherwise the call is ill-formed, with a located Semantic diagnostic naming both types. No conversion
+applies. An unmarked parameter is `in` (Functions §2.1), so the library's `a : ptr(mut Arena)` is
+one. An immutable `ptr(Arena)`, such as `get`'s, is not, because allocation needs `mut`. Rejected:
+the protocol as the pointee only (1.13.0), and `ptr(mut alloc)` only. (spec#177.)
+
+**Normative — the callee's signature decides which comptime type-parameters a short call writes
+(Functions §5.5, §10 item 6; Comptime §3.3; FN-17, FN-16).** Revised from 1.13.0, where every
+type-parameter was inference-only in a call that elides the allocator. A type-parameter that occurs
+in the type of at least one runtime parameter is inferable. In FN-16's written and elided readings it
+is never written and takes no position (`A` included, inferred from the supplied ambient). A
+type-parameter that occurs in no runtime parameter's type, only in the `->` result say, is
+non-inferable. Every call writes it positionally, at its position among the parameters, and the
+elided allocator still takes no position. So `vec::with_capacity(u32, n)` binds `T = u32`, elides `a` and binds
+`cap = n`, and `push(ptr(mut v), 5)` infers `T`. A call that writes the allocator may also write the
+inferable type-parameters through the type-writing binding, as in
+`alloc::vec::map(u64, u64, ptr(mut ar), s, f)`. That binding applies when it is viable and neither
+reading is. The readings count the non-inferable type-parameters plus the runtime parameters, never
+the argument types or kinds, nor the ambient. FN-16's defaulted-parameter rule is unchanged. Rejected:
+inference-only type-parameters in an elided call (1.13.0); writing or omitting type-parameters and
+the allocator independently; no elision for a generic callee. Still open: a call where the
+type-writing binding and a reading are both viable, partial writing and a named type-parameter
+(spec#206); a comptime non-type parameter (spec#208). (spec#201.)
+
 ## 1.13.0 — 2026-12-02
 
 **Normative — comptime type-parameters are inference-only in a call that elides the allocator

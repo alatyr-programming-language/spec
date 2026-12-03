@@ -302,9 +302,11 @@ result is **zero-cost** (I2), identical to a hand-written specialization.
 
 Comptime **type**-parameters are **inferred** from the types of runtime arguments
 where determinable: `max(x, y)` infers `T` from the types of `x` and `y`. A
-parameter that cannot be inferred MUST be supplied explicitly. A call that elides an
-allocator parameter infers every type-parameter; one that writes a type-parameter writes the
-allocator too (Functions §5.5; FN-17).
+parameter that cannot be inferred MUST be supplied explicitly. For a callee with an allocator
+parameter, the callee's signature decides which type-parameters a call writes: one that occurs
+in no runtime parameter's type is written in every call, and one that does is inferred, and is
+written only through the type-writing binding, together with the allocator (Functions §5.5;
+FN-17).
 
 #### 3.4 Lowering
 

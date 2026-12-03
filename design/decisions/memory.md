@@ -136,8 +136,8 @@ de-privileges `get` *and* keeps store-safety *and* introduces no lifetime variab
 **Why.** An allocator is an ordinary value satisfying a structural protocol
 (`mechanism`/`allocate`/`free`), named **`alloc`** — never a language entity. A function
 takes one as a parameter of this protocol, monomorphized per concrete allocator
-(zero-cost, allocator-polymorphic, I2). Distinguishing it by **type alone** (no marker)
-keeps the surface minimal (OP-1); the reference an allocation yields is **typed by the
+(zero-cost, allocator-polymorphic, I2), or of a concrete type that satisfies it (MEM-15).
+Distinguishing it by **type alone** (no marker) keeps the surface minimal (OP-1); the reference an allocation yields is **typed by the
 mechanism** (region → a handle, etc.), so cost stays visible (I1/I2).
 
 **Rejected.** `@alloc` itself yielding `Result(Handle(T), AllocError)` — an attribute that
@@ -554,47 +554,61 @@ silently invisible to the caller, the kind of hidden divergence I3 rules out. It
 `dyn` over a `ptr(store)` env write through a read-only address, which Memory §4.4 forbids, unless a
 rule of its own required `ptr(mut store)` for such closures — one Memory §4.4 alone does not give.
 
-### MEM-15. An allocator parameter has the protocol `alloc` as its pointee; a concrete `ptr(mut Arena)` is ordinary — spec#177
+### MEM-15. An allocator parameter is an `in` `ptr(mut X)` with `X` the protocol `alloc`, an `A : alloc`, or a concrete allocator type — spec#177
 *provenance: refines MEM-4 (an allocator parameter distinguished by type alone) and MEM-5 (its
-  elision and its role as the body's ambient), which never said which types qualify; reads FN-16 and
-  MEM-3 · spec: Functions §5.5, §10 item 6; Memory §5.2.1, §5.4; Stdlib appendix §5.1 · owner
-  decision 2026-12-02, spec#177*
+  elision and its role as the body's ambient), which never said which types qualify; reads FN-16,
+  FN-17 and MEM-3 · spec: Functions §5.5, §10 item 6; Memory §5.2.1, §5.4; Stdlib appendix §5.1 ·
+  owner decision 2026-12-02, spec#177; revised by the owner 2026-12-02 (revision 1.14.0)*
 
 **Question.** Functions §5.5 called an allocator parameter "an `in` parameter whose type is the
 library protocol `alloc`" and wrote it `(A : alloc, in a : ptr(mut A))`; Memory §5.2.1 shape B and the
 Stdlib appendix wrote `in a : ptr(mut alloc)`; MEM-3 said `get`'s `ptr(Arena)` is not one. Nothing
 said whether a concrete `in ar : ptr(mut Arena)` is. With `f := fn(ar : ptr(mut Arena)) -> u64 { 0 }`,
 one implementation fills `f()` inside `alloc::with(a)` from the ambient, another rejects it as missing
-an argument; the compiler took the first reading unchosen (compiler#1831, compiler#1952).
+an argument (compiler#1831, compiler#1952).
 
 **Options.**
-- **(a)** The protocol as the pointee: `ptr(mut alloc)`, or the generic `ptr(mut A)` with `A : alloc`.
-- **(b)** Any `ptr(mut T)` with `T : alloc`, concrete types included.
+- **(a)** The protocol as the pointee only: `ptr(mut alloc)`, or the generic `ptr(mut A)` with `A : alloc`.
+- **(b)** Any `ptr(mut X)` with `X` the protocol, an `A : alloc`, or a concrete type that satisfies `alloc`.
 - **(c)** `ptr(mut alloc)` only.
 
-**Decision (owner, 2026-12-02).** **(a).** An allocator parameter is exactly an `in` parameter whose
-type has the protocol `alloc` as its pointee: `in a : ptr(mut alloc)`, or `(A : alloc, in a :
-ptr(mut A))` with `A` a comptime type-parameter of the same function. A parameter of a concrete type
-that satisfies `alloc` — `ptr(mut Arena)` — is an ordinary parameter: never elided, never the body's
-ambient, always passed explicitly, as `get`'s `ptr(Arena)` already is (MEM-3). When a generic-spelled
-`a` is elided, the argument the elision supplies counts among the runtime arguments from which
-Comptime §3.3 infers type-parameters, as if written as `a`'s argument, so `A` is the concrete type
-of the allocator the elision supplies (for the enclosing function's own allocator parameter, the
-concrete type of the caller's instance).
+**Decision (owner, 2026-12-02, revised the same day).** **(b).** An allocator parameter is an `in`
+parameter (an unmarked parameter is `in`, Functions §2.1) of type `ptr(mut X)`, where `X` is:
+- the protocol `alloc` — `in a : ptr(mut alloc)`;
+- a comptime type-parameter of the same function constrained by `alloc` — `(A : alloc, in a :
+  ptr(mut A))`;
+- a concrete type that satisfies `alloc` — `a : ptr(mut Arena)`.
 
-**Why.** Both protocol spellings already stand in the text, so (a) takes nothing away from it.
-"Distinguished only by its type" (Memory §5.2.1, MEM-4) stays literally true: the type says it, with
-no second test of what the pointee satisfies. A function that asks for a specific allocator type never
-silently receives the ambient one (I3): the elision is visible exactly where the signature admits any
-allocator.
+All three are elidable, and within the body each is the ambient (Functions §5.5 step 2). With a
+concrete `X`, the argument the elision supplies MUST have type `ptr(mut X)`; otherwise the call is
+ill-formed, with a located Semantic diagnostic naming the parameter's type and the type the elision
+supplies. No conversion applies. When a generic-spelled `a` is elided, the supplied argument counts
+among the runtime arguments from which Comptime §3.3 infers type-parameters, as if written as `a`'s
+argument, so `A` is the concrete type of the allocator the elision supplies (for the enclosing
+function's own allocator parameter, the concrete type of the caller's instance). An immutable
+`ptr(X)` — `get`'s `ptr(Arena)` (MEM-3) — is not an allocator parameter, because allocation needs
+`mut`.
+
+**Why.** The library is written this way. Every constructor in the compiler's `lib/alloc/` (`vec`,
+`hashmap`, `deque`, `oset`, `omap`, `strbuf`, `string`) and `lib/std/channel.al` takes
+`a : ptr(mut Arena)`, and every benchmark and test that builds a container writes
+`alloc::with(ar) { v := vec::with_capacity(u32, n) }`. An elided allocator is not hidden: the
+parameter is declared in the callee's signature and the ambient is a named binding in scope, both
+visible in the closed package (PRIN-3, PRIN-4, CG-11). The type rule needs no second test: the
+elided argument must have the parameter's type, as a written one must. "Distinguished only by its
+type" (Memory §5.2.1, MEM-4) stays true, and the line against MEM-3's `ptr(Arena)` is the
+mutability allocation needs.
+
+**Superseded.** Revision 1.13.0 decided **(a)**: a concrete `ptr(mut Arena)` was an ordinary,
+never-elided parameter. Together with 1.13.0's FN-17, that made the library's main idiom
+`alloc::with(ar) { v := vec::with_capacity(u32, n) }` ill-formed, against PRIN-4 (the choice is
+weighed by how often a form is used), so the owner revised it before any compiler pinned 1.13.0.
 
 **Rejected.**
-- *(b) any `ptr(mut T)` with `T : alloc`.* It needs a rule for an ambient of another type (`f` asks
-  for an `Arena`, the ambient is something else), the line between it and MEM-3's `ptr(Arena)` would
-  rest on `mut` alone, and the elision would be less visible from the signature.
+- *(a) the protocol as the pointee only (1.13.0).* It turns the library constructors' concrete
+  allocator into an argument every call writes, and so breaks the main idiom.
 - *(c) `ptr(mut alloc)` only.* It contradicts Functions §5.5's own generic spelling and drops elision
-  for a function generic over its allocator.
+  for a function generic over its allocator, as well as for the concrete library constructors.
 
-**Short calls.** `A` takes no position in either of FN-16's readings: a call that elides `a` leaves
-every comptime type-parameter to inference, and a call that writes one writes the allocator too
-(FN-17, spec#201).
+**Short calls.** Which of the callee's type-parameters a call writes is FN-17: `A` occurs in `a`'s
+type, so it is inferable and takes no position in either of FN-16's readings.

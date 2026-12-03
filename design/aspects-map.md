@@ -33,9 +33,10 @@ and **deferred (additive) growth**.
   ill-formed, and `Vec(T)` and `String` are `@owning`, released by an explicit `free` (MEM-12; over an owning element `free`/`clear`/`truncate` trap unless drained, STD-11;
   `for x in v` borrows `v`, CF-11); the comparison relations borrow an
   owning operand (MEM-13; open: spec#126, #128); a static closure's capture slots are immutable, so a capture is
-  read-only in the closure body (MEM-14); an allocator parameter has the protocol `alloc` as its pointee
-  (`ptr(mut alloc)` or a generic `ptr(mut A)`, `A : alloc`), so a concrete `ptr(mut Arena)` is an ordinary,
-  never-elided parameter (MEM-15; its `A` is inferred when it is elided, FN-17). Joint detailing is complete.
+  read-only in the closure body (MEM-14); an allocator parameter is an `in` `ptr(mut X)` with `X` the
+  protocol `alloc`, an `A : alloc`, or a concrete allocator type such as `Arena`, all elidable, a concrete
+  one only with an elided argument of exactly its type (MEM-15; its `A` is inferred when it is elided,
+  FN-17). Joint detailing is complete.
 - `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-19 (TYP-16, the
   literal default, is under aspect 5)
   (`bitsN` core + interpretations u/i/f,
@@ -65,8 +66,9 @@ and **deferred (additive) growth**.
   a non-literal argument in a comptime-variadic's template place — its first fixed `str` parameter — is a valid,
   untemplated call, FN-13/STD-5; a comptime-variadic's pack name is not a value, only a `comptime for`
   collection, FN-14; a short call that could omit either an elided allocator or a defaulted parameter
-  is ill-formed, FN-16; an elided call leaves every comptime type-parameter to inference, and a call
-  that writes one writes the allocator too, FN-17).
+  is ill-formed, FN-16; the callee's signature decides which comptime type-parameters a short call
+  writes — one only the `->` result mentions is written in every call, one a runtime parameter's
+  type mentions is inferred, and written only together with the allocator, FN-17).
 - `[x]` **7. Control flow.** Raw asm (labels/jumps) + structured (if/match/loop/while/for/
   break/return) in a single language (CF-1/FND-9); match exhaustive; safety via MEM-2/TYP-8; `for x in e`
   applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11).
