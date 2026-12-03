@@ -314,7 +314,7 @@ through `expr`; `while`/`for` are statements, never expressions.
 in value position, so a call of a function with no result there is ill-formed (Functions §3.5). It is not
 an expression, so as a block's last element it leaves the block with no value — the form for
 a function with no result whose body ends in a call that has one (Functions §3.3):
-`main := fn() { _ := print("hello\n") }`. It binds no name, so it may appear any number of
+`main := fn() { _ := format(std::io::stdout, "hello\n") }`. It binds no name, so it may appear any number of
 times in one scope (Declarations §6.2 does not apply). An owning value is not discarded:
 `_ := e` with `e` owning is ill-formed, the value being neither released nor transferred
 (Memory §5.9).

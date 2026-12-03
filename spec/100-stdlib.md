@@ -146,7 +146,9 @@ context, and the check drops under `unchecked` as the built-in one does (CG-13).
 construct **`@alloc`** to obtain storage (`OutOfMemory`) also fails through `trap()` — in every
 verification mode, since there is no value to bind (Memory §2.4; Stdlib appendix §5.2.1). So do
 `free`, `clear` and `truncate` on a `Vec` of an owning `T` while an element they would discard is
-still held, also in every verification mode (Stdlib appendix §6; STD-11).
+still held, also in every verification mode (Stdlib appendix §6; STD-11), and so does `print`
+when its write to standard output fails, again in every verification mode (Stdlib appendix §2.7;
+STD-7).
 
 #### 4.2 Hosted versus freestanding
 
