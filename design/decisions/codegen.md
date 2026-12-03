@@ -595,7 +595,9 @@ no hardware behaviour to fall back to (I11). The recoverable path stays `allocat
 another every-mode `trap()`, beside `@alloc`'s: `free` / `clear` / `truncate` on a `Vec` of an owning `T` while an element
 they would discard is still held (owner decision, spec#107) — a precondition that mirrors no family
 member, which therefore does not stay a `panic`. STD-7's amendment (owner, 2026-12-02) adds another: `print`
-when its write to standard output fails, a call with no result to carry the failure.
+when its write to standard output fails, a call with no result to carry the failure. STD-13 adds
+another: `push`, `push_str`, and `HashMap`'s `insert` and `replace` when the allocator cannot supply
+the storage they grow into (owner decision, 2026-12-02; `replace`, 2026-12-03); their `try_` siblings return the failure instead.
 
 **Routed operators.** Operators are library functions (TYP-5), so an implementation may
 lower `a / b` into a prelude operator body. The guard attaches to the **operation**, not to

@@ -402,8 +402,10 @@ System §7), `char(n)`'s code-point check (§3.2), a container's own bounds chec
 `comptime if verify.checked { … }`, comptime-present in a checked context and
 comptime-absent inside `unchecked`. This is a **convention of the prelude**, relied on by
 users: a checked operation from the prelude responds to `unchecked` (the every-mode traps — `@alloc`
-exhaustion, §5.2.1, the release of a `Vec` of an owning `T`, §6, and a failed write of `print`,
-§2.7 — are not checked operations in this sense). A library check that
+exhaustion, §5.2.1, the release of a `Vec` of an owning `T`, §6, a failed write of `print`,
+§2.7, and the growth of `push` / `push_str` / `HashMap`'s `insert` and `replace` on allocation
+failure, §6 — are not checked
+operations in this sense). A library check that
 mirrors a member of the built-in family fails through **`trap()`** (§4.1), never `panic`:
 a library-defined numeric type's overflow or division/remainder by zero, `char(n)`'s
 conversion check, and a container's bounds check — `Vec` indexing (§6), the arena's `get`
@@ -1030,7 +1032,8 @@ visible (I2).
 
 - **`Vec(T)`** — a growable contiguous sequence, **`@owning`** for every `T` (below; MEM-12).
   v1 operations: `new` / `with_capacity(n)` / the release `free`;
-  `len` / `capacity` / `is_empty`; `push(v)` → `Result(usize, AllocError)` / `pop` → `Option(T)`;
+  `len` / `capacity` / `is_empty`; `push(v)` (no result) / `try_push(v)` → `Result(usize, AllocError)` /
+  `pop` → `Option(T)`;
   `get(i)` → `Option(...)` / indexing `self[i]` (bounds-checked, traps) / `set(i, v)`;
   sub-slice `self[a..b]` → `[T]`; `iter` (Iterator); `clear` / `truncate(n)` / `reserve(n)`;
   the element exchanges `replace(i, x)` → `T` / `swap(i, j)` and the scoped element
@@ -1113,25 +1116,46 @@ visible (I2).
   typeinfo(T).owning`, so for a non-owning `T` — `Vec(u8).free()` — no check is emitted (I2). So a
   `Vec(Fd)` is released by popping each element and consuming it, then calling `v.free()` on the
   empty vector. What else an owning `T` needs is open:
-  `push`'s failure path (the moved-in element on `Err`) and `get` /
+  `try_push`'s failure path (the moved-in element on `Err`) and `get` /
   `iter`, spec#96.
 - **`String`** — a growable UTF-8 buffer (the alloc-tier counterpart of `str`), **`@owning`**
   (below; MEM-12). v1 operations: `new` / `with_capacity(n)` / `from_str(s)` / the release
-  `free`; `push(c: char)` / `push_str(s)` (each → `Result(usize, AllocError)`); `byte_len` / `is_empty`; `as_str` → `str` / `chars`
+  `free`; `push(c: char)` / `push_str(s)` (no result) and `try_push(c)` / `try_push_str(s)` (each →
+  `Result(usize, AllocError)`); `byte_len` / `is_empty`; `as_str` → `str` / `chars`
   (Iterator) / `clear`. Maintains the UTF-8 invariant.
 - **`HashMap(K, V)`** — a hash map. v1 operations: `new` / `with_capacity(n)`;
-  `insert(k, v)` → `Result(Option(V), AllocError)` / `get(k)` → `Option(...)` /
+  `insert(k, v)` (no result; ill-formed for an owning `V`, below) /
+  `replace(k, v)` → `Option(V)` (the displaced value, `None` for a new key) /
+  `try_insert(k, v)` → `Result(Option(V), AllocError)` /
+  `get(k)` → `Option(...)` /
   `remove(k)` → `Option(V)` / `contains(k)` → `bool`; `len` / `is_empty` / `iter` / `clear`.
   Requires `K` to satisfy the **`Hash` and `Eq`** protocols (§2.6). `==` / `!=` over a
   `HashMap` compare its entries (below; STD-9); `<` and `hash` over one are ill-formed.
 
 These operation sets are the **closed v1 surface** of each type; a further method is a
-versioned addition (FND-6), not silent growth. A fallible operation returns `Result` (no
-hidden failure, I11/I3); an allocation failure surfaces as `AllocError` (§5.1). Because the
-language has **no unit type** (Grammar §3.1), a fallible mutator with no natural result
-carries a **`usize` count** in its `Ok` arm — the new length for `push`/`push_str` (matching
-the count convention of `Writer.write` → `Result(usize, …)`, §2.7); this fixes
-the success type unambiguously for an independent implementation (FND-3).
+versioned addition (FND-6), not silent growth. Apart from the growth below, a fallible
+operation returns `Result` (no hidden failure, I11/I3); an allocation failure surfaces as
+`AllocError` (§5.1).
+
+**Growth traps; the growing mutators have a `try_` sibling that returns the failure (STD-13).** The growing mutators `push`
+(`Vec`, `String`), `push_str`, and `HashMap`'s `insert` and `replace` do not return an allocation
+failure: when the allocator cannot supply the storage they grow into, they fail through
+**`trap()`** (§4.1) in **every** verification mode, as `@alloc` exhaustion does (§5.2.1) — the
+failure is a defined trap, not an unchecked state, so `unchecked` does not drop it. `push`,
+`push_str` and `insert` return **nothing**; `insert` over a key already present replaces its value
+and drops the old one. **`replace(k, v)`** stores `v` like `insert` and returns the value it
+displaced, `Option(V)` — `None` when `k` was new — which the caller consumes like any result. (It
+is `HashMap`'s; `Vec`'s `replace(i, x)` above exchanges an element in place and does not grow.)
+Because an owning value is never released unnamed (Memory §5.9; MEM-2), **`insert` on a
+`HashMap(K, V)` whose `V` is owning is ill-formed**: a located Semantic diagnostic at the call
+that points to `replace(k, v)`, which hands the displaced value to the caller. Each has a
+**fallible sibling** that returns the failure instead, with the same arguments and the result
+`Result(…, AllocError)` (§5.1; no hidden failure, I11/I3): `try_push`, `try_push_str`, and
+`try_insert`, the one sibling of both `insert` and `replace`. Because the language has **no unit type** (Grammar §3.1),
+`try_push` / `try_push_str` carry a **`usize` count** in their `Ok` arm — the new length
+(matching the count convention of `Writer.write` → `Result(usize, …)`, §2.7) — and
+`try_insert`'s `Ok` arm is the value it replaced, `Option(V)` (`None` for a new key); this fixes the success types unambiguously for an
+independent implementation (FND-3).
 
 **`Vec(T)` and `String` are owning (MEM-12).** Each is declared **`@owning`** (Memory §5.9),
 `Vec(T)` for every `T`: a value of either is non-copyable (`b := a` moves it) and is consumed
@@ -1261,7 +1285,10 @@ A conforming implementation MUST:
    `@owning` and released by `free` (§6; MEM-12), `free` / `clear` / `truncate` over a `Vec` of an
    owning `T` trapping in every verification mode while an element they would discard is held
    (§6; STD-11) and that check guarded by `typeinfo(T).owning`, absent for a non-owning `T` (§4.1, §6;
-   STD-12), and the **std** surface
+   STD-12), `push` / `push_str` / `insert` returning nothing and `HashMap`'s `replace` returning
+   the displaced `Option(V)`, all four trapping on allocation failure in every verification mode,
+   `insert` over an owning `V` rejected with a located Semantic diagnostic, and their `try_push` / `try_push_str` / `try_insert` siblings returning
+   `Result(…, AllocError)` (§6; STD-13), and the **std** surface
    of §7 only when imported (forbidden under `freestanding`), with all fallible std
    operations but `print` returning `Result` (no hidden failure), and `format` / `print` per
    §2.7 — the comptime-checked template, the v1 hole set (any other type a comptime error),
