@@ -49,6 +49,8 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+## 1.14.0 — 2026-12-03
+
 **Normative — the alloc-tier containers are region-backed: non-copyable, but dropped without `free`
 (Memory §5.9, §8 item 7; Declarations §2.3; Grammar §3.1; Stdlib §4.1; Stdlib appendix §3, §6,
 §8 item 5; MEM-16, amending MEM-12; STD-11, CG-13 notes; glossary; aspects-map).** `Vec(T)`, `String` and

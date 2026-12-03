@@ -3,7 +3,7 @@
 **A systems programming language whose ceiling of expressiveness equals the assembler's —
 with abstractions that stay transparent in code generation.**
 
-![spec version 1.13.0](https://img.shields.io/badge/spec-1.13.0-blue)
+![spec version 1.14.0](https://img.shields.io/badge/spec-1.14.0-blue)
 ![status: draft under review](https://img.shields.io/badge/status-draft%20under%20review-orange)
 ![license CC BY 4.0 / Apache-2.0](https://img.shields.io/badge/license-CC%20BY%204.0%20%2F%20Apache--2.0-green)
 
@@ -23,7 +23,23 @@ contradiction between two files is a defect to be fixed rather than a matter of 
 
 ## Status
 
-**Version `1.13.0` — the Alatyr v1 specification, under review. Not accepted.**
+**Version `1.14.0` — the Alatyr v1 specification, under review. Not accepted.**
+
+Revision 1.14.0 records ten normative decisions. It revises 1.13.0's MEM-15 and FN-17, which
+made the library's ambient-allocator idiom ill-formed; 1.13.0 is not to be pinned or targeted. An
+allocator parameter is an `in` `ptr(mut X)` with `X` the protocol `alloc`, an `A : alloc`, or a
+concrete allocator type, and all three are elidable (MEM-15). The callee's signature decides which
+comptime type-parameters a short call writes: one that occurs in no runtime parameter's type is
+always written, so `vec::with_capacity(u32, n)` is well-formed (FN-17). A generic variant
+constructor takes its type arguments from the slot it fills, so `return Option.None` is well-formed
+(CT-15). An `if` or `while` condition may be a pattern test, `e is P` (CF-12). The entry
+declaration carries `@abi(entry)` implicitly, and `entry` defaults to `"main"` (TOOL-31). `print`
+returns nothing and traps if its write fails (STD-7). `push`, `push_str` and `insert` trap on
+allocation failure and return nothing, `HashMap.replace` returns the displaced value, and `try_*`
+siblings return the failure (STD-13). `Vec`, `String` and `HashMap` are region-backed: non-copyable,
+but dropped without `free` unless a type argument is owning (MEM-16). A comptime-variadic's pack
+may be forwarded as the whole trailing argument (FN-18). And `fmt` writes a value-`if` or `match`
+whose every branch is a single expression on one line when it fits (TOOL-23, TOOL-24).
 
 Revision 1.13.0 records five normative decisions. An allocator parameter is exactly an `in`
 parameter of type `ptr(mut alloc)` or `ptr(mut A)` with `A : alloc`; one of a concrete allocator
@@ -357,7 +373,7 @@ shifted, or repurposed; a decision that changes is superseded by a new entry.
 
 | Repository | What it holds | Status |
 |---|---|---|
-| [`spec`](https://github.com/alatyr-programming-language/spec) (this one) | The normative specification and the design record behind it | `1.13.0` — under review |
+| [`spec`](https://github.com/alatyr-programming-language/spec) (this one) | The normative specification and the design record behind it | `1.14.0` — under review |
 | [`compiler`](https://github.com/alatyr-programming-language/compiler) | The reference toolchain — front end, lowering, GAS / WAT emission, the CLI — together with the prelude and standard library specified in chapter [100](spec/100-stdlib.md) and appendix [160](spec/160-appendix-stdlib.md) | In development |
 
 The direction of authority runs one way and does not reverse: **the toolchain conforms to
@@ -380,7 +396,7 @@ confer it either: an independent implementation is conforming when it matches *t
 not when it matches the reference. Three things worth knowing before you start:
 
 - The specification is a **draft under review**. Cite the revision you built against
-  (`1.13.0`) — or, until you conform to one, name it as your **target revision** and publish
+  (`1.14.0`) — or, until you conform to one, name it as your **target revision** and publish
   your known deviations (Overview §6) — and expect the text to move under you: during
   review, MINOR is the digit that bumps whenever a norm changes. The leading `1` is the
   *language* version, not a claim that the text is settled — see `CHANGELOG.md`.
