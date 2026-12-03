@@ -44,7 +44,8 @@ pattern condition `if e is P` / `while e is P`, defined as a `match` (CF-12).
 ### CF-12. `if e is P` and `while e is P` — a one-pattern test, defined as a `match`
 *provenance: refines CF-2 (`match` is the one pattern-binding conditional) on CF-1 (structured sugar
 lowers by documented rules) · spec: Control Flow §4.1, §6, §10, §11, §12 item 4; Grammar §2.3, §3.7;
-Tooling §4.3.2, §4.3.3 · owner decision 2026-12-02, after the decision audit*
+Comptime §6.2; Stdlib appendix §2.1; Tooling §4.3.2, §4.3.3 · owner decision 2026-12-02, after the
+decision audit*
 
 **Question.** `match` was the only conditional that binds a pattern. Taking the one interesting
 variant therefore took a whole two-arm `match` with an empty or exit-only second arm, and walking a
