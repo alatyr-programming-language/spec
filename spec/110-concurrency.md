@@ -424,6 +424,18 @@ checked-default as narrowing, Type System §4.2). The **saturating** conversion
 (`±Infinity` included) and maps **NaN → 0**, never trapping. **Inside an `unchecked` scope** the conversion is
 **hardware-defined** (§6.2; the out-of-range result depends on the ISA).
 
+#### 7.8 No remainder operator on floats
+
+Of the built-in numeric interpretations, the remainder operator `%` is defined over the
+**integer** ones (`uN` / `iN`, with `usize` / `isize`) only; `f32` and `f64` have no `%`
+(OP-11). A `%` with a floating-point operand — `f32` or `f64`, on either side — is
+**ill-formed**: a located compile-time diagnostic at the operator, in a constant expression
+as in run-time code, in checked code as inside `unchecked`. The compound assignment
+`x %= y` over such an operand is ill-formed too, being sugar for `x = x % y` (OP-2). Thus
+`7.5 % 2.0` is rejected; it is neither the truncated-quotient remainder (`fmod`, 1.5) nor
+the IEEE-754 `remainder` (round-to-nearest quotient, −0.5). A float remainder, when one is
+wanted, is an explicitly named library function; v1 provides none (additive, FND-6).
+
 ---
 
 ### 8. Conformance (normative summary)
@@ -461,7 +473,8 @@ A conforming implementation MUST:
    via explicit `fma` (rounded once; a correctly-rounded software routine where the target
    has no fused instruction), provide `saturating_convert` (§7.7), follow IEEE non-trapping exceptions (float div-by-0 → ±∞, not a
    trap — unlike integer), unordered NaN comparisons, RNE rounding with no implicit
-   mode state, and `f32`/`f64` as the v1 types (§7; I1/CG-9).
+   mode state, `f32`/`f64` as the v1 types, and reject `%` (and `%=`) with a
+   floating-point operand as ill-formed, with a located diagnostic (§7, §7.8; I1/CG-9/OP-11).
 7. keep **signedness a property of the value**: unary `−` over an unsigned **typed** operand
    (a constant expression has none; Comptime §1.1, CT-14) yields that same unsigned type with the two's-complement negation modulo `2^N`, and every
    operation's checked guard is selected by its **operand types** (unsigned → carry,

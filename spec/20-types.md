@@ -1203,7 +1203,9 @@ system fixes only that they are **defined** (I11):
 - **Floating point** is deterministic: compile-time evaluation is strict IEEE-754
   independent of the host; run-time evaluation is the target's IEEE-754 with **no**
   hidden contraction (e.g. no implicit fused multiply-add — only the explicit `fma`,
-  Concurrency §7.3 / Stdlib appendix §4.4).
+  Concurrency §7.3 / Stdlib appendix §4.4). Of the built-in interpretations, the
+  remainder `%` is defined over the integer ones only: with an `f32` or `f64` operand it is
+  ill-formed (Concurrency §7.8, OP-11).
 - **Operators**: bitwise `&` `|` `^` `~` and comparisons are greedy overloadable
   functions yielding their result; the logical `and` / `or` / `not` are
   short-circuiting **control flow** (keywords), so their laziness is visible (I3).

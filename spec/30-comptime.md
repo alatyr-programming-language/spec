@@ -110,7 +110,8 @@ floating-point one (`1.0 + 7 / 2`, 4.5 or 4.0) (spec#87).
   `1.0e308 * 10.0 : f64` is +∞. Such an integer literal takes the format under Type System
   §9.1's exactness rule (`2` in `7.5 / 2 : f64` is `2.0`; `16777217` in `16777217 * 1.0 : f32`
   is an error); an operand built from integer literals by an operator, unary `-` included
-  (`7 / 2` in `1.0 + 7 / 2`), is spec#87.
+  (`7 / 2` in `1.0 + 7 / 2`), is spec#87. A `%` with a floating-point operand is ill-formed
+  here as at run time (`7.5 % 2.0`; Concurrency §7.8, OP-11).
 - **A boolean constant expression** combines its comparisons by `and`/`or`/`not` (OP-2).
   The domain in which a comparison's operands are evaluated, and whether they are themselves
   range-checked — `1 / 2 < 0.4`, `99999999999999999999 > 0` — is open (spec#88).

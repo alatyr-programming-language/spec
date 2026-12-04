@@ -49,6 +49,13 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — `%` is an integer operation; `f32` / `f64` have none (Concurrency §7.8, §8 item 6; Type System
+§10; Comptime §1.1; Stdlib appendix §3, §4.3; OP-11; CG-9 note; aspects-map).** A `%` with an `f32`
+or `f64` operand, and so `%=` over one, is ill-formed: a located compile-time diagnostic, in a
+constant expression and in run-time code, in checked code and inside `unchecked`. `7.5 % 2.0` is
+rejected rather than given the `fmod` or the IEEE-754 `remainder` meaning. A float remainder, if one
+is ever wanted, is a named library function; v1 has none (spec#240; owner decision, 2026-12-04).
+
 ## 1.14.0 — 2026-12-03
 
 **Normative — the alloc-tier containers are region-backed: non-copyable, but dropped without `free`
