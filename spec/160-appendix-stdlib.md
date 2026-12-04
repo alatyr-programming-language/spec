@@ -391,7 +391,8 @@ minimal layer does not need — adding them changes neither the protocol shape n
 
 **Checked prelude operations and `unchecked` (CG-13, CT-11).** The checked operators and
 conversions of the **built-in** numeric interpretations — `+` `-` `*` (overflow), `/` `%`
-(division by zero, `MIN / -1`), narrowing conversions, array/slice indexing and
+(division by zero, `MIN / -1`; `%` exists over the integer interpretations only, Concurrency §7.8),
+narrowing conversions, array/slice indexing and
 sub-slicing bounds, a `str` index's bounds (which include its code-point boundary, §3.6) — are
 guarded by the **compiler at the operation site** (Concurrency
 §6.1); their prelude operator bodies carry **no** guard. So `unchecked (a + b)` **wraps**
@@ -721,7 +722,9 @@ signatures are the one enumeration held here, §4.4):
   `bitsN`/`uN`/`iN` — call/UFCS form (no glyph). `shr` selects logical (`uN`/`bitsN`) vs
   arithmetic (`iN`) by the operand's interpretation; an over-width shift (`n ≥ N`) traps
   (Concurrency §6, I11), rotation is total (count `mod N`). The glyph operators
-  `+ - * / % & | ^ ~` and the comparisons stay covered by Types §4.5/§5.3 (not relisted).
+  `+ - * / % & | ^ ~` and the comparisons stay covered by Types §4.5/§5.3 (not relisted);
+  of the built-in interpretations, `%` is over the integer ones only, and with an `f32` /
+  `f64` operand is ill-formed (Concurrency §7.8, OP-11).
 
 So the catalog is **partitioned**, not duplicated: §4.1/§4.2 here are normative; the
 families above are normative in the cited chapters, and §4.4 enumerates the names and

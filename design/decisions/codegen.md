@@ -304,7 +304,7 @@ the numeric interpretations `u`/`i`.
 ### CG-9. Float determinism — strict at comptime, no hidden contraction at runtime
 *provenance: `fma`, the saturating conversion and the constants `NaN` / `Infinity` pinned by
 the v1 built-in catalogue ·
-spec: Codegen §3 (spec/90); Concurrency §7.3, §7.7; Stdlib appendix §4.4*
+spec: Codegen §3 (spec/90); Concurrency §7.3, §7.7, §7.8; Stdlib appendix §4.4*
 
 **Why.** Reproducibility (CT-1/CT-2) and predictability (I1) constrain floats.
 **Comptime-float is strict IEEE-754**, round-to-nearest-even, **host-independent** (soft
@@ -334,6 +334,8 @@ floating-point context, else `f64`), so no third typing rule exists; comparisons
 754 (`NaN != NaN`). *Rejected:* leaving the NaN payload/sign to the target — two
 implementations would disagree on `bitcast(u64, NaN)`; fixed-type constants (`f64` only, or
 per-type `f32::NaN` names) — a second spelling where the literal rule already decides.
+There is **no float `%`**: `f32` / `f64` have no remainder operator, and `%` with an
+`f32` / `f64` operand is ill-formed (OP-11, Concurrency §7.8).
 
 ---
 

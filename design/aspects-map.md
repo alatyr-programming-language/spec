@@ -100,7 +100,8 @@ and **deferred (additive) growth**.
   `a[i] ⊕= rhs` on a library aggregate = `index_set(a, j, at(a, j) ⊕ rhs)`, `a` and `i` each evaluated once, OP-7;
   a write into the element through it, `a[i].f = x`, is refused, OP-8; a `str` index is the built-in slice read
   plus the code-point-boundary check, a read-only place, so `ptr(s[0])` is well-formed, OP-9;
-  a built-in element store `xs[i] = v` evaluates the base, the index, then `v`, then the bounds check, OP-10).
+  a built-in element store `xs[i] = v` evaluates the base, the index, then `v`, then the bounds check, OP-10;
+  `f32` / `f64` have no `%`, and `%` with a floating-point operand is ill-formed, OP-11).
 - `[x]` **10. Assembly correspondence.** Instruction intrinsics/1:1 (CG-2); checked-guards emitted at the operation site, never by an intrinsic (CG-13); operands/registers/
   `at()` (arch surface)/UFCS-SIMD (CG-2), data (`[u8;N]`/embed) + data-driven arches (CG-2); an operand is an ordinary
   expression, so `movq(rbx, 0 - 1)` in an ABI-framed function is well-formed where its operator is admitted (its
@@ -202,6 +203,7 @@ verification mode (`decisions/codegen.md`) — are articulated in `decisions/`.
   `@owning(Mechanism.…)` arguments** (other mechanisms' droppable values) are additive (MEM-16).
   A **place-returning index operation** (`index_ptr`) for a library aggregate, which would make `a[i].f = x`
   expressible in place — it needs its own rule for the pointer across a reallocation (OP-8).
+  A **named float-remainder function** (`f32` / `f64` have no `%` in v1, OP-11).
   Cache fingerprints (TOOL-4). **Vendoring** — a vendored `DepSource` surface, its lockfile check, its place
   in MOD-10's source identity, and the `vendor_dir`/`--vendor-dir` pair withdrawn from v1 with it (TOOL-16).
   All addable without breakage (FND-6).

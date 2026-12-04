@@ -99,6 +99,38 @@ over-width trap — inconsistent with I11's correct-or-trap default (the wrap is
 
 ---
 
+### OP-11. `%` is an integer operation: `f32` / `f64` have no `%`, and a float operand is ill-formed — spec#240
+*provenance: refines OP-1/OP-2 (the glyph `%` as a prelude operator-function) over CG-9's
+  float model · spec: Concurrency §7.8, §8 item 6; Type System §10; Comptime §1.1; Stdlib appendix §3,
+  §4.3*
+
+**Question.** No passage defined the binary `%` over `f32`/`f64`. The spec described `%` only by its
+integer failure modes (division by zero, `MIN % -1`, Concurrency §6.1; Stdlib appendix §3), and the
+per-arch appendix lowers it only through integer divide instructions. `x % y` over `f64` could have
+been ill-formed, the truncated-quotient remainder (`fmod`: sign of the dividend), or the IEEE-754
+`remainder` (round-to-nearest quotient), each with its own answer for `y == 0.0`, infinities and NaN.
+
+**Decision (owner, 2026-12-04).** **Ill-formed.** `%` is defined for integer operands only: of the
+built-in numeric interpretations, over `uN` / `iN` (with `usize` / `isize`), and over none of the
+floating-point ones. A `%` with a floating-point operand (`f32`, `f64`) is a compile error with a
+located diagnostic — in a constant expression and in run-time code, checked and inside `unchecked`
+alike, and for the compound `%=`, which is sugar over `%` (OP-2). A float remainder, if one is ever
+needed, is an explicitly named library function; v1 has none, and adding one is additive (FND-6).
+
+**Why.** The spec already describes `%` only through integer failure modes, so the integer reading is
+the one it states. No float `%` is written in the compiler's library, the benchmarks or the compiler's
+tests, so nothing real is lost. And the two float candidates disagree on the same operands
+(`7.5 % 2.0` is 1.5 under `fmod`, −0.5 under IEEE `remainder`): the glyph would fix, by convention,
+one of two incompatible standard meanings, while a named function states which one it computes (I1);
+refusing leaves no hidden choice of semantics. A refusal can be relaxed later without breaking a
+program (I10); a chosen meaning cannot be taken back.
+
+**Rejected.** *`fmod` semantics* — the common library meaning, but one of two incompatible remainders,
+selected by nothing in the source. *IEEE `remainder` semantics* — the standard's own operation, but
+its result can be negative for positive operands; same objection.
+
+---
+
 ## Indexing
 
 ### OP-3. Indexing `a[i]` is an overloadable operator — sugar over `at` / `index_set` / `index_range`
