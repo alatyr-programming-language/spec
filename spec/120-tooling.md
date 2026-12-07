@@ -660,14 +660,33 @@ and of the construct's content (never of the input's original line breaks):
   line beginning with `.` continues the previous one (Grammar §2.6, SYN-12), so the break
   never ends a statement. The chain encloses its receiver and its links' argument lists and
   index expressions: a construct around the chain wraps before it, and such an argument list
-  wraps, by the list rule above, only if its line still overflows. A postfix expression with a
-  **single** `.` is not a member chain, and its `.` is never broken. So a
+  wraps, by the list rule above, only if its line still overflows. A member chain with a
+  comment between its first and last token is **always multi-line** (TOOL-33): a comment runs
+  to the end of its line (Grammar §2.5), so such a chain cannot be one line, and it is laid out
+  in the wrapped form above, whatever the width. A comment that trailed the receiver or a link
+  trails that output line, one space after its code; one inside the receiver, or inside a
+  link's argument list or index, is placed by that construct's own rules. A comment after the
+  chain's **last** token does not make it multi-line and is not counted in its width: the
+  chain is joined or wrapped by the width test alone. Joined, the comment trails the one line;
+  wrapped, it stays on the line of the last link, or trails the first output line when its
+  own source line is the one expanded (§4.3.4; TOOL-26). (Whether a comment-only line between
+  two links lets the chain continue is Grammar §2.6's question; where it does, the comment keeps
+  its own line at the continuation indent, above the link that follows it.) A postfix expression
+  with a **single** `.` is not a member chain, and its `.` is never broken. So a
   `total := orders.filter(paid).map(amount).sum()` too wide for one line is laid out
 
   ```alatyr
   total := orders
     .filter(paid)
     .map(amount)
+    .sum()
+  ```
+
+  and a chain whose link carries a comment is laid out so even where it would fit:
+
+  ```alatyr
+  total := orders
+    .filter(paid) # settled orders only
     .sum()
   ```
 - A **range** (`lo..hi`, `lo..=hi`, Grammar §3.4) is **not** a binary-operator chain, and
@@ -752,9 +771,10 @@ and of the construct's content (never of the input's original line breaks):
 - A construct is **always multi-line** when its canonical layout has a line break whatever the
   width: a `match` arm list or a value-`if` that is not one-line-eligible, a value-position
   `comptime if` and a `comptime match` (TOOL-32), a `comptime for` arm template (above), a
-  non-empty block — the body of a `fn` value included — whose `}` stands on its own line
-  (§4.3.2), which a branch or arm-body block of a one-line-eligible construct is not (above),
-  and any expression that contains one of these. A **list** of the first bullet
+  member chain with a comment between its first and last token (TOOL-33), a non-empty block —
+  the body of a `fn` value included — whose `}` stands on its own line (§4.3.2), which a branch
+  or arm-body block of a one-line-eligible construct is not (above), and any expression that
+  contains one of these. A **list** of the first bullet
   (call arguments, array/list literal, struct/enum constructor fields, parameters) with an
   always multi-line element is **always** wrapped, one element per line with the trailing comma,
   as if it overflowed (TOOL-25): the multi-line element opens on its own line at the element
@@ -780,11 +800,13 @@ on one line a construct that is always multi-line (§4.3.3): a `match` arm list 
 one-line-eligible or a `comptime for` arm template (whether the line holds the whole list or
 only some of its arms, those are wrapped one arm per line with no `;` between arms, TOOL-23), a
 value-`if` that is not one-line-eligible (TOOL-24), a value-position `comptime if` or a
-`comptime match` (TOOL-32), a non-empty block, and a list, operator chain
-or member chain holding any of these (TOOL-25, TOOL-29). A trailing comment is not measured in
-the width of a one-line-eligible value-`if` or `match`, which is laid out by §4.3.3's width test
-on the line as any suppression keeps it; a comment between such a construct's first and last
-token makes it not one-line-eligible. The suppression still applies to every other construct on
+`comptime match` (TOOL-32), a non-empty block, a member chain with a comment between its first
+and last token (TOOL-33), and a list, operator chain or member chain holding any of these
+(TOOL-25, TOOL-29). A trailing comment is not measured in the width of a one-line-eligible
+value-`if` or `match`, which is laid out by §4.3.3's width test on the line as any suppression
+keeps it; a comment between such a construct's first and last token makes it not one-line-eligible.
+Nor is a comment after a member chain's last token measured in the chain's width, which is laid out
+by that test alone (TOOL-33). The suppression still applies to every other construct on
 the line. When `fmt` so lays out one commented source line as several output lines, the comment
 **trails the first** of them, separated by one space (TOOL-26):
 `y := match x { A => { f(); 1 }; B => 2 }  # why` becomes `y := match x { # why` followed by the
