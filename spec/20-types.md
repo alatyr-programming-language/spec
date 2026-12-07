@@ -1254,6 +1254,7 @@ slice-type    ::= "[" [ "mut" ] type-expr "]"            (* [T] | [mut T] — th
 tuple-type    ::= "(" [ type-expr { "," type-expr } ] ")"
 type-expr     ::= { attribute } type-atom              (* prefix attributes decorate a type: @align(N) T, @require(pred) T, @nonzero u32 (§8/§8.1) *)
 type-atom     ::= ident                                (* bitsN, uN/iN/fN, usize, char, str, bool, … *)
+                | "type"                               (* the kind of types: T : type, fn(…) -> type (Grammar §2.3; SYN-6) *)
                 | struct-type | enum-type | union-type | array-type | slice-type | tuple-type
                 | type-atom "(" arg-list ")"           (* generic instantiation: Vec(T), Option(T), Result(T,E);
                                                           a bracket argument whose element denotes a type is a type —
