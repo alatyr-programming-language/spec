@@ -366,6 +366,7 @@ place       ::= ident                                  (* an assignable location
 type-expr   ::= { attribute } type-atom                (* prefix attributes decorate a type: @align(N) T, @require(pred) T, @nonzero u32 — the prefix surface of §8/§8.1 (CT-10); §3.6 *)
 type-atom   ::= ident                                  (* bitsN, uN/iN/fN, usize, char, str, bool, … *)
               | path
+              | "type"                                 (* the kind of types: T : type, fn(…) -> type (§2.3; SYN-6) *)
               | struct-type | enum-type | union-type | array-type | slice-type | tuple-type
               | type-atom "(" arg-list ")"             (* generic instantiation: Vec(T), Option(T), Result(T,E) *)
               | [ "scoped" ] "ptr" "(" [ "mut" ] type-expr ")"  (* pointer type (Memory §4.1); the `scoped` qualifier marks a **second-class return** — meaningful only as a result type; a `scoped` in any other type position is **ill-formed** (a Semantic error, not silently ignored — Memory §5.3.1 / MEM-1) *)
