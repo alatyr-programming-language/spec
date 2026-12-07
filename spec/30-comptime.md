@@ -661,7 +661,8 @@ as `comptime if` is of `if`. It matches a comptime value against patterns (the s
 patterns as a runtime `match`, §5.4 — variant + binding, literal, range, `_`),
 comptime-selects the **first** matching arm, and emits **only** that arm (the others are
 parsed but not name-resolved/type-checked/emitted, §9). An arm's pattern **bindings**
-(e.g. the `b`/`k` of `Scalar(b, k)`, the `under`/`m` of `Brand(under, m)`) are
+(e.g. the `s` of `Scalar(s)`, read as `s.bits`/`s.kind`, or the `b` of `Brand(b)`, read
+as `b.underlying` — each `TypeInfo` case carries one struct, Stdlib appendix §4.1) are
 **comptime values** within the arm — like a `comptime for` loop variable. It is the
 natural multi-way dispatch over a comptime value such as `typeinfo(T)`, replacing a
 nested `comptime if (match typeinfo(T) { … })` pyramid with flat arms; a `comptime match`
