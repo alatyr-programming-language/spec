@@ -332,6 +332,50 @@ run `f()` on a `Vec` and not on an array.
 
 ---
 
+### OP-12. A built-in index is of any unsigned integer type; a signed index is ill-formed — spec#238
+*provenance: refines OP-3 (the built-in index) and OP-9 (the `str` index); reads Declarations §3.2,
+  §3.4 (the native signed default, a literal's context), CG-7 and CG-13 · spec: Type System §4.5,
+  §6.4; Stdlib appendix §3.5, §3.6*
+
+**Question.** Type System §6.4 made the built-in array/slice index bounds-checked but did not give
+the index operand's type. The library side was fixed (`Vec(T)`'s `at` takes `i : usize`), the
+built-in side was silent, so `a[i]` with `mut i := 0` — the native signed integer (Declarations
+§3.2) — could be read as well-formed, as refused, or as well-formed with a trap on a negative value.
+
+**Decision (owner, 2026-12-07).** **Any unsigned integer type.** The index of the built-in index
+operator — in `a[i]`, `a[i] = v`, `a[i] ⊕= rhs` and each bound of a range index on an array or a
+slice, and in a `str`'s scalar `s[i]` — is one of `u8`, `u16`, `u32`, `u64` and `usize`. A signed
+index is ill-formed: a located Semantic diagnostic at the index expression that suggests declaring
+the counter `: usize`. A non-negative integer literal or constant expression stays a well-formed
+index, and a negative constant is a compile error, no unsigned type representing it (Type System
+§9.1); which of the five types a literal index takes is left open (spec#249), as is a `str`'s range
+index (spec#78). The bounds check compares the unsigned value with the length; where `usize` is
+narrower than the index type, a value above the `usize` range is out of range and traps; inside
+`unchecked` the check is dropped (CG-7). The rule is the built-in operator's only: a library
+aggregate's index is an argument of its own `at` / `index_set` / `index_range`, of the type that
+function declares (`Vec(T)`'s `at` takes `usize`; OP-3).
+
+**Why.** It matches how indices are written. Measured on 2026-12-07 (index sites classified by the
+type their file declares the index name with): of 348 sites in the compiler's user-style test
+programs, 158 index by a `usize` and 109 by a `u64` counter; the benchmarks' 3 sites include 2 `u64`
+ones (`vars[k]` with `mut k : u64 = 0`); the library has 4 `u64` sites (`q.words[widx]` in `u128`).
+Every one of them stays as written. Only the signed form — about 90 sites: 33 in the compiler's
+sources (31 untyped `:= 0` counters and 2 `i64`), and 55 in its tests and 4 in the library, all
+untyped `:= 0` counters — needs a `: usize`; there the sign is what a reader cannot see from the
+use. A negative index cannot be written, and the error comes at compile time rather than at run
+time. On a 32-bit target a `u64` index costs one more compare of the high word, inside the same
+visible bounds check (I1, I2). The cost: built-in indexing accepts any unsigned type while `Vec`'s
+`at` declares `usize`, so the two surfaces differ in the operand types they take.
+
+**Rejected.** *`usize` only* — one operand type for built-in and library indexing, but every `u64`
+index (about 115 sites: 109 test, 4 library, 2 benchmark) becomes ill-formed, and `u64` → `usize` is
+not a widen on a 32-bit target, so each needs `vars[usize(k)]` or a retyped counter that then needs
+`u64(k)` in its arithmetic. *Any integer type, a negative value trapping* — no site changes, but an
+index that went negative through arithmetic is found only at run time, and inside `unchecked` it
+addresses below the base.
+
+---
+
 ## Member access on unions
 
 ### OP-4. Raw-union member access reuses constructor, assignment, and projection syntax
