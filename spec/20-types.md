@@ -1091,9 +1091,10 @@ A **function precondition** — a runtime check on argument *values* — is **no
 (an attribute is a prefix, where the parameters are not in scope) and **not** a `when`
 clause (that is the **comptime** guard, on types, Comptime §7); it is a **check in the
 body**, where the parameters are in scope. An ordinary precondition is plain `assert`
-(Stdlib §4.3); Stdlib §4.1 lists the checks that fail through `trap()` instead — one that
-mirrors a member of the built-in guard family (e.g. `clamp`'s `lo <= hi`, a container's
-bounds), made under `comptime if verify.checked`, and the every-mode checks it names.
+(Stdlib §4.3); Stdlib §4.1 fixes the library checks that fail through `trap()` instead — one
+that mirrors a member of the built-in guard family (e.g. `clamp`'s `lo <= hi`, a library
+container's bounds), made under `comptime if verify.checked`, and the checks it names that
+fail so in every mode.
 
 ---
 
