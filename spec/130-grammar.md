@@ -276,7 +276,7 @@ file-attribute ::= "@limits" "(" [ arg-list ] ")"       (* per-file stricter lim
 
 block       ::= "{" { sep } { statement { sep } } "}"  (* an executable body; value = final expr (SYN-6) *)
 statement   ::= declaration                            (* a local binding (§3.2) *)
-              | assignment                              (* store to a place (§3.2) *)
+              | assignment                              (* store to a place (§3.2; `place` §3.3) *)
               | return-stmt | break-stmt | continue-stmt
               | while-stmt | for-stmt | labeled-loop-stmt (* @label(name) while/for (§3.7) *)
               | labeled-point                             (* @label(name) <instruction> — code-point/jmp target (§3.7; CF §11); CF-5 *)
