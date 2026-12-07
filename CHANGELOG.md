@@ -66,6 +66,16 @@ constant expression and in run-time code, in checked code and inside `unchecked`
 rejected rather than given the `fmod` or the IEEE-754 `remainder` meaning. A float remainder, if one
 is ever wanted, is a named library function; v1 has none (spec#240; owner decision, 2026-12-04).
 
+**Normative — `fmt` always wraps a value-position `comptime if` and a `comptime match` (Tooling
+§4.3.3, §4.3.4; TOOL-32, TOOL-23, TOOL-24, TOOL-25).** The one-line form of a value-`if` and a
+`match` whose branches are single expressions (TOOL-23, TOOL-24) did not say whether it covered the
+comptime branches of Grammar §3.8, so two `fmt` implementations could lay out
+`x := comptime if c { a } else { b }` differently. Neither a value-position `comptime if` nor a
+`comptime match` is one-line-eligible: each is always multi-line, in its runtime analog's wrapped
+form, and so wraps a list or chain that holds it. Every `comptime match` in the compiler's library,
+tests and sources is already written this way. Rejected: one-line eligibility on the runtime rules.
+Settled under the standing delegation for formatter-layout gaps. (spec#222.)
+
 ## 1.14.0 — 2026-12-03
 
 **Normative — the alloc-tier containers are region-backed: non-copyable, but dropped without `free`

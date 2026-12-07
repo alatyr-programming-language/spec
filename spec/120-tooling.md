@@ -692,6 +692,12 @@ and of the construct's content (never of the input's original line breaks):
     always multi-line. An arm body keeps the form it was written in: `fmt` neither adds nor
     drops its braces.
   - Neither is one-line-eligible when a comment stands between its first and last token.
+  - A **`comptime if`** in value position (by the value-`if` test above) and a
+    **`comptime match`** (Grammar §3.8), in any position, are **not** one-line-eligible
+    (TOOL-32): each is always multi-line, laid out in the wrapped form of its runtime analog
+    below — a `comptime if` as a value-`if`, its `else comptime if` links included, and a
+    `comptime match` as a `match` arm list — with `comptime` before the `if` or `match`. The
+    `match` above is the runtime `match-expr` only.
   - A branch block of a one-line-eligible value-`if`, and an arm-body block of a
     one-line-eligible `match`, follows the construct's shape: in the one-line form its `}`
     stands on that line; in the wrapped form it is laid out as any block (§4.3.2), so
@@ -744,10 +750,11 @@ and of the construct's content (never of the input's original line breaks):
   that still overflows breaks **before** each `|` at one further level, as in a `match` arm,
   with the block's `{` following the last alternative.
 - A construct is **always multi-line** when its canonical layout has a line break whatever the
-  width: a `match` arm list or a value-`if` that is not one-line-eligible, a `comptime for` arm
-  template (above), a non-empty block — the body of a `fn` value included — whose `}` stands on
-  its own line (§4.3.2), which a branch or arm-body block of a one-line-eligible construct is
-  not (above), and any expression that contains one of these. A **list** of the first bullet
+  width: a `match` arm list or a value-`if` that is not one-line-eligible, a value-position
+  `comptime if` and a `comptime match` (TOOL-32), a `comptime for` arm template (above), a
+  non-empty block — the body of a `fn` value included — whose `}` stands on its own line
+  (§4.3.2), which a branch or arm-body block of a one-line-eligible construct is not (above),
+  and any expression that contains one of these. A **list** of the first bullet
   (call arguments, array/list literal, struct/enum constructor fields, parameters) with an
   always multi-line element is **always** wrapped, one element per line with the trailing comma,
   as if it overflowed (TOOL-25): the multi-line element opens on its own line at the element
@@ -772,7 +779,8 @@ rules) so a deliberately-laid-out, commented line is not reflowed. A comment doe
 on one line a construct that is always multi-line (§4.3.3): a `match` arm list that is not
 one-line-eligible or a `comptime for` arm template (whether the line holds the whole list or
 only some of its arms, those are wrapped one arm per line with no `;` between arms, TOOL-23), a
-value-`if` that is not one-line-eligible (TOOL-24), a non-empty block, and a list, operator chain
+value-`if` that is not one-line-eligible (TOOL-24), a value-position `comptime if` or a
+`comptime match` (TOOL-32), a non-empty block, and a list, operator chain
 or member chain holding any of these (TOOL-25, TOOL-29). A trailing comment is not measured in
 the width of a one-line-eligible value-`if` or `match`, which is laid out by §4.3.3's width test
 on the line as any suppression keeps it; a comment between such a construct's first and last

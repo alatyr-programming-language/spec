@@ -61,8 +61,9 @@ layout unless its branches are all single expressions and it fits on one line (T
 the owner's one exception to "no construct has two shapes" beyond list wrapping; a list or
 operator chain holding an element that is always multi-line is itself always wrapped (TOOL-25); an
 overflowing binary-operator chain breaks after each operator, never before it (TOOL-28); an overflowing
-member chain breaks before each `.` (TOOL-29); and a line is never broken at a range's `..` or
-`..=` (TOOL-30).)*
+member chain breaks before each `.` (TOOL-29); a line is never broken at a range's `..` or
+`..=` (TOOL-30); and a value-position `comptime if` and a `comptime match` are always wrapped
+(TOOL-32).)*
 
 **Why.** Formatting style is a perennial source of churn and per-project divergence.
 Following the gofmt model, `fmt` rewrites source to **one** canonical form with **no style
@@ -1293,3 +1294,41 @@ the explicit form is noise on every program. *Implicitly `naked` where `entry` d
 entry written as an ordinary function would silently lose its frame; a diagnostic is the honest
 answer. *Keep `"_start"` as the default* — it is a linker convention, not a name the program's
 author chooses, and `libc` already settled on `main`.
+
+### TOOL-32. A value-position `comptime if` and a `comptime match` are always multi-line — spec#222
+*provenance: bounds TOOL-23 and TOOL-24 (the owner's one-line exception) to the runtime `if` and
+  `match`; applies TOOL-2's one shape per construct to Grammar §3.8's comptime branches · spec: Tooling
+  §4.3.3, §4.3.4 · settled under the standing delegation for formatter-layout gaps (owner,
+  2026-11-08), spec#222*
+
+**Question.** Tooling §4.3.3 makes a value-`if` and a `match` whose branches are single expressions
+one-line-eligible (TOOL-23, TOOL-24). It said nothing of a `comptime if` in value position or of a
+`comptime match` (Grammar §3.8). Read literally, "a `match`, in any position" could take in
+`comptime match`, while a value-position `comptime if` was not covered at all, so one `fmt` could
+write `x := comptime if c { a } else { b }` on one line and another wrap it (TOOL-2, FND-3).
+
+**Options.**
+- **1.** Neither is one-line-eligible: both are always multi-line, in the wrapped form of their runtime
+  analogs.
+- **2.** Both are one-line-eligible on the runtime rules.
+
+**Decision (standing delegation, layout).** Option **1**. A `comptime if` in value position (the
+value-`if` test of §4.3.3) and a `comptime match`, in any position, are always multi-line: a
+`comptime if` in the wrapped value-`if` form, its `else comptime if` links included, and a
+`comptime match` as a wrapped arm list, `comptime` before the `if` or `match`. The one-line rule's
+`match` is the runtime `match-expr` only. Being always multi-line, either one wraps a list or chain
+that holds it (TOOL-25), and a comment does not keep it on one line (§4.3.4).
+
+**Why.** The principle is one canonical shape per construct, with list wrapping as the only
+width-dependent alternative; the owner's exception names the value-`if` and the `match`, and
+extending an exception is not the delegation's to do. Real code agrees: `comptime match` is written
+14 times in 2 files of `compiler/lib/`, 14 times in 9 test fixtures and 47 times in 10 `src/`
+files, every one wrapped, often nesting a second `comptime match` in an arm
+(`Brand(under, _) => comptime match typeinfo(under) {` in `lib/alloc/fmt.al`), and no
+`comptime if` stands in value position anywhere in `compiler/` or `benchmarks/` (the one-line
+`comptime if c { return 1 } else { return 0 }` of some test fixtures is a statement, laid out as
+one by §4.3.2). So option 1 reformats nothing written, and keeps a comptime branch — which
+selects code, not a value at run time — set apart from the runtime one.
+
+**Rejected.** *2. Both one-line-eligible* — a second shape for a construct that the owner's exception
+does not name, with no code that uses it.
