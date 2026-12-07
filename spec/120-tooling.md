@@ -697,7 +697,7 @@ and of the construct's content (never of the input's original line breaks):
     (TOOL-32): each is always multi-line, laid out in the wrapped form of its runtime analog
     below — a `comptime if` as a value-`if`, its `else comptime if` links included, and a
     `comptime match` as a `match` arm list — with `comptime` before the `if` or `match`. The
-    `match` above is the runtime `match-expr` only.
+    `match` above is a `match-expr` that is not the operand of `comptime` (Grammar §3.8).
   - A branch block of a one-line-eligible value-`if`, and an arm-body block of a
     one-line-eligible `match`, follows the construct's shape: in the one-line form its `}`
     stands on that line; in the wrapped form it is laid out as any block (§4.3.2), so

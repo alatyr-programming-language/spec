@@ -1316,19 +1316,22 @@ write `x := comptime if c { a } else { b }` on one line and another wrap it (TOO
 value-`if` test of §4.3.3) and a `comptime match`, in any position, are always multi-line: a
 `comptime if` in the wrapped value-`if` form, its `else comptime if` links included, and a
 `comptime match` as a wrapped arm list, `comptime` before the `if` or `match`. The one-line rule's
-`match` is the runtime `match-expr` only. Being always multi-line, either one wraps a list or chain
-that holds it (TOOL-25), and a comment does not keep it on one line (§4.3.4).
+`match` is a `match-expr` that is not the operand of `comptime` (Grammar §3.8). Being always
+multi-line, either one wraps a list or chain that holds it (TOOL-25), and a comment does not keep
+it on one line (§4.3.4).
 
 **Why.** The principle is one canonical shape per construct, with list wrapping as the only
 width-dependent alternative; the owner's exception names the value-`if` and the `match`, and
-extending an exception is not the delegation's to do. Real code agrees: `comptime match` is written
-14 times in 2 files of `compiler/lib/`, 14 times in 9 test fixtures and 47 times in 10 `src/`
-files, every one wrapped, often nesting a second `comptime match` in an arm
-(`Brand(under, _) => comptime match typeinfo(under) {` in `lib/alloc/fmt.al`), and no
-`comptime if` stands in value position anywhere in `compiler/` or `benchmarks/` (the one-line
-`comptime if c { return 1 } else { return 0 }` of some test fixtures is a statement, laid out as
-one by §4.3.2). So option 1 reformats nothing written, and keeps a comptime branch — which
-selects code, not a value at run time — set apart from the runtime one.
+extending an exception is not the delegation's to do; no one-line `match` of the real code the
+exception was weighed on is a `comptime match`. Real code agrees: `comptime match` is written 10
+times in 2 files of `compiler/lib/` and 8 times in 7 test fixtures, every one wrapped, often nesting
+a second `comptime match` in an arm (`Brand(under, _) => comptime match typeinfo(under) {` in
+`lib/alloc/fmt.al`); `compiler/src/` and `benchmarks/` write none. Every value-position `comptime
+if` in `compiler/` (e.g. the final `comptime if compiles(1) { return 40 } else { return 1 }` of
+`test/compiles_query.al`) has statement branches, so it is wrapped under either option; none has
+single-expression branches. So option 1 reformats nothing that option 2 would keep on one line, and
+keeps a comptime branch — which selects code, not a value at run time — set apart from the runtime
+one.
 
 **Rejected.** *2. Both one-line-eligible* — a second shape for a construct that the owner's exception
 does not name, with no code that uses it.

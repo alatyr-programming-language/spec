@@ -72,8 +72,8 @@ is ever wanted, is a named library function; v1 has none (spec#240; owner decisi
 comptime branches of Grammar §3.8, so two `fmt` implementations could lay out
 `x := comptime if c { a } else { b }` differently. Neither a value-position `comptime if` nor a
 `comptime match` is one-line-eligible: each is always multi-line, in its runtime analog's wrapped
-form, and so wraps a list or chain that holds it. Every `comptime match` in the compiler's library,
-tests and sources is already written this way. Rejected: one-line eligibility on the runtime rules.
+form, and so wraps a list or chain that holds it. Every `comptime match` in the compiler's library
+and tests is already written this way. Rejected: one-line eligibility on the runtime rules.
 Settled under the standing delegation for formatter-layout gaps. (spec#222.)
 
 ## 1.14.0 — 2026-12-03
