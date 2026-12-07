@@ -49,6 +49,16 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — a built-in index is of any unsigned integer type; a signed index is ill-formed (Type
+System §4.5, §6.4; Stdlib appendix §3.5, §3.6; OP-12; aspects-map).** The index of the built-in
+index operator — in `a[i]`, `a[i] = v`, `a[i] ⊕= rhs` and each bound of a range index on an array or
+a slice, and in a `str`'s `s[i]` — is one of `u8`, `u16`, `u32`, `u64` and `usize`. A signed index,
+such as a `mut i := 0` counter, is a located Semantic diagnostic suggesting `: usize`; a
+non-negative literal index stays well-formed. The bounds check compares the unsigned value with the
+length, so a value above a narrower target's `usize` range traps. A library aggregate's index keeps
+the type its own `at` / `index_set` / `index_range` declares (`Vec(T)`'s `at` takes `usize`)
+(spec#238; owner decision, 2026-12-07).
+
 **Normative — `%` is an integer operation; `f32` / `f64` have none (Concurrency §7.8, §8 item 6; Type System
 §10; Comptime §1.1; Stdlib appendix §3, §4.3; OP-11; CG-9 note; aspects-map).** A `%` with an `f32`
 or `f64` operand, and so `%=` over one, is ill-formed: a located compile-time diagnostic, in a

@@ -264,12 +264,13 @@ forms desugar to ordinary prelude functions resolved by UFCS over the base's typ
 
 Arrays and slices supply these as the **compiler-known** built-ins (the bounds
 check / pointer arithmetic emitted directly; §3.5 / §6.4 / Memory §4.3) — there is
-no source-level prelude function to override for them. A `str`'s scalar index is the same
+no source-level prelude function to override for them; their index, and each bound of their range
+index, is of any unsigned integer type, and a signed one is ill-formed (§6.4; OP-12). A `str`'s scalar index is the same
 built-in slice read over its bytes, plus the code-point-boundary check, and a read-only
 place (Stdlib appendix §3.6; OP-9). A **library aggregate**
 (`Vec(T)`, Stdlib §6) supplies its own `at` / `index_set` / `index_range`, so
 `v[i]` on a `Vec` is exactly `v.at(i)` (receiver auto-ref applies, so `at`
-borrows `v`). The read arm reuses the container's **established named read `at`** —
+borrows `v`), and its index has the type `at` declares (`usize`), not the built-in's. The read arm reuses the container's **established named read `at`** —
 no separate `index` shim with the identical body (OP-1). This keeps a single indexing surface across built-in and library
 sequences (the `+`/`==` treatment, applied to `[]`), without enlarging the grammar
 (the `[]` postfix already exists; Grammar §3.4).
@@ -771,6 +772,24 @@ to its alignment; element access is `base + i × stride`. The index is
 an `unchecked` scope** the bounds check is omitted (the verification mode, CG-7/CG-6 —
 `unchecked a[i]` for one access, `unchecked { … }` for a region). `N` is a compile-time value. A **dynamic** length is a
 **slice** — a library type (pointer + length), **not** a layout primitive.
+
+**The index operand.** The index of the built-in index operator — `i` in `a[i]`, in the store `a[i]
+= v` and in the compound `a[i] ⊕= rhs` on an array or a slice, `i` in a `str`'s `s[i]` (Stdlib
+appendix §3.6), and each bound of a range index `a[lo..hi]` / `a[lo..=hi]` on an array or a slice —
+is of **any unsigned integer type**, one of `u8`, `u16`, `u32`, `u64` and `usize`. A **signed**
+index (`i8` … `i64`, `isize`) is **ill-formed**, a Semantic diagnostic located at the index
+expression that suggests declaring the counter `: usize` (`mut i : usize = 0`). So `mut i := 0`,
+whose type is the native signed integer (Declarations §3.2), indexes nothing until it is annotated.
+A non-negative integer literal or constant expression is a well-formed index (it is not given the
+native signed default and refused); a negative constant (`a[-1]`) is a compile error, since no
+unsigned type represents it (§9.1); which of the five types a literal index takes is open
+(spec#249). (A `str`'s range index is open, spec#78.) The bounds check compares the unsigned value
+of the index, or of each range bound, with the base's length; on a target whose `usize` is narrower
+than the index type, a value above the `usize` range exceeds every length, so it is out of range and
+traps. Inside `unchecked` the check is dropped, as for every built-in index (CG-7). The rule is the
+**built-in** operator's: on a library aggregate the index is an argument of its own `at` /
+`index_set` / `index_range` and has the type that function declares (`Vec(T)`'s `at` takes `i :
+usize`, Stdlib appendix §6; §4.5, OP-3) (OP-12).
 
 **The order of an element store.** A store `a[i] = v` into an array or slice element (Stdlib
 appendix §3.5) runs in this order: the base `a` is evaluated, then the index `i`; then the

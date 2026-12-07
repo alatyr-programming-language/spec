@@ -511,7 +511,8 @@ Slice := fn(T : type) -> type { struct { ptr : ptr(T), len : usize } }   # spell
 Operations (curated v1): `len(in self) -> usize`; indexing `self[i]` (**bounds-checked**;
 out-of-range traps, I11 — the index operator's **compiler-emitted** built-in read for a
 slice/array, OP-3 / Type System §4.5); sub-slicing `self[a..b]` (bounds-checked; the
-built-in `index_range`); `first` / `last`
+built-in `index_range`) — the index and each bound are of any unsigned integer type, a signed one
+ill-formed (Type System §6.4; OP-12); `first` / `last`
 → `Option(...)`; `iter` (satisfies `Iterator`, §2.4, yielding `ptr` or value per
 mutability); on a **mutable** slice `[mut T]`, in-place `sort()` — by `Ord` (`lt`, §2.6),
 **O(n log n) worst-case**, **not guaranteed stable**, with **no allocation** (an
@@ -549,7 +550,8 @@ str_at(in p : usize, in n : usize) -> str   # raw view: `n` bytes at address `p`
 ```
 
 Indexing by **byte** offset, `s[i] : u8`, is the **built-in slice read** over the `str`'s
-bytes plus a **code-point-boundary check** (OP-9). Its bounds guard requires `i < s.byte_len()`
+bytes plus a **code-point-boundary check** (OP-9); its index is of any unsigned integer type, a
+signed one ill-formed, as for every built-in index (Type System §6.4; OP-12). Its bounds guard requires `i < s.byte_len()`
 **and** that byte `i` begin a code point — it is not a UTF-8 continuation byte, `(b & 0xC0) !=
 0x80` — so an out-of-range or mid-code-point index traps (I11). The boundary condition is part
 of that one bounds guard, the compiler's, emitted at the operation site like any built-in
