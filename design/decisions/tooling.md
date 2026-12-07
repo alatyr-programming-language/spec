@@ -62,8 +62,8 @@ the owner's one exception to "no construct has two shapes" beyond list wrapping;
 operator chain holding an element that is always multi-line is itself always wrapped (TOOL-25); an
 overflowing binary-operator chain breaks after each operator, never before it (TOOL-28); an overflowing
 member chain breaks before each `.` (TOOL-29); a line is never broken at a range's `..` or
-`..=` (TOOL-30); and a value-position `comptime if` and a `comptime match` are always wrapped
-(TOOL-32).)*
+`..=` (TOOL-30); a value-position `comptime if` and a `comptime match` are always wrapped
+(TOOL-32); and so is a member chain with a comment inside it (TOOL-33).)*
 
 **Why.** Formatting style is a perennial source of churn and per-project divergence.
 Following the gofmt model, `fmt` rewrites source to **one** canonical form with **no style
@@ -1335,3 +1335,46 @@ one.
 
 **Rejected.** *2. Both one-line-eligible* — a second shape for a construct that the owner's exception
 does not name, with no code that uses it.
+
+### TOOL-33. A member chain with a comment inside it is always multi-line — spec#196
+*provenance: extends TOOL-29 (the wrapped member chain) and the "comment between first and last
+  token" rule of TOOL-23/TOOL-24 to a member chain; joins TOOL-25's always multi-line set; leaves
+  TOOL-26 as is · spec: Tooling §4.3.3, §4.3.4 · settled under the standing delegation for
+  formatter-layout gaps (owner, 2026-11-08), spec#196*
+
+**Question.** §4.3.4 lets a trailing comment suppress re-wrapping of the line it trails, and TOOL-29
+lays out an overflowing member chain one link per line. Neither said what `fmt` does with a chain
+already broken per link in the source, with a trailing comment on one link
+(`.filter(paid)  # why`), when the joined chain would fit on one line: keep the commented line as
+written (and with it the whole chain broken, or only that link), or join the chain and move the
+comment. TOOL-26 places a comment only when `fmt` expands a line, not when it joins lines, so two
+`fmt` implementations could differ (TOOL-2, FND-3).
+
+**Options.**
+- **1.** A member chain with a comment between its first and last token is always multi-line, in
+  TOOL-29's wrapped form, each comment trailing the line of the receiver or link it trailed.
+- **2.** Break only where the comment forces it, joining the rest of the chain on each side.
+- **3.** Join the chain and move the comment to the end of the joined line, or above the statement.
+
+**Decision (standing delegation, layout).** Option **1**. A member chain with a comment between its
+first and last token is always multi-line: it is laid out in the wrapped form of §4.3.3 — the
+receiver on the opening line, each link on its own continuation line, `.` first — whatever the width.
+A comment that trailed the receiver or a link trails that output line, one space after its code; a
+comment inside a link's argument list or index is placed by that construct's rules. Being always
+multi-line, such a chain wraps a list or chain that holds it (TOOL-25). Whether a comment-only line
+between two links lets the chain continue is Grammar §2.6's question (spec#178), not settled here;
+where it does, the comment keeps its own line at the continuation indent, above the next link.
+
+**Why.** Comments are line-only (Grammar §2.5), so a chain with a comment inside it cannot be one
+line: the only choice is where it breaks. A member chain already has one broken shape, TOOL-29's, so
+option 1 adds no shape; option 2 would add as many partly joined shapes as there are positions for
+the comment. The comment stays beside the link the author wrote it on, as TOOL-26 keeps a comment on
+the line it began. And it is the rule a value-`if` and a `match` already follow: a comment between
+first and last token makes them not one-line-eligible (§4.3.3). No line in `compiler/lib/`,
+`compiler/test/`, `compiler/src/` or `benchmarks/` begins with a `.` link, so the settlement
+reformats nothing written.
+
+**Rejected.** *2. Break only at the comment* — a width- and position-dependent mix of joined and
+broken links, a second shape for one construct. *3. Join and move the comment* — moving it to the
+end separates it from the link it describes; moving it above the statement is what TOOL-26 rejected
+as (c), and a `#` moved up can join an adjacent comment block (Grammar §2.5).

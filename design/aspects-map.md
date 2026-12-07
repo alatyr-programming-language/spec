@@ -163,9 +163,10 @@ and **deferred (additive) growth**.
   list or operator chain holding an always multi-line element is wrapped one element per line
   (TOOL-25); an overflowing binary-operator chain breaks after each operator, the operator ending the
   line (TOOL-28); an overflowing member chain breaks before each `.`, the receiver on the first line
-  (TOOL-29), and a range is never broken at `..` or `..=` (TOOL-30); a trailing comment on a line
-  `fmt` expands trails the first output line (TOOL-26); and on a directly driven non-ISA backend
-  `target.os`/`target.env` match no variant, like `target.arch` (TOOL-27).
+  (TOOL-29), and always when a comment stands inside it (TOOL-33); a range is never broken at
+  `..` or `..=` (TOOL-30); a trailing comment on a line `fmt` expands trails the first output line
+  (TOOL-26); and on a directly driven non-ISA backend `target.os`/`target.env` match no variant,
+  like `target.arch` (TOOL-27).
 - `[x]` **14. Lexis and grammar.** Lexis (SYN-1), separators (SYN-4; `match` arms by newline or `;`
   only, no comma after an arm, SYN-8; a line continues when its first token cannot begin a
   statement, from a closed list, SYN-12), declarations/expressions (SYN-5), the explicit discard `_ := expr`,
