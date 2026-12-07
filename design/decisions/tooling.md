@@ -1358,12 +1358,17 @@ comment. TOOL-26 places a comment only when `fmt` expands a line, not when it jo
 
 **Decision (standing delegation, layout).** Option **1**. A member chain with a comment between its
 first and last token is always multi-line: it is laid out in the wrapped form of §4.3.3 — the
-receiver on the opening line, each link on its own continuation line, `.` first — whatever the width.
-A comment that trailed the receiver or a link trails that output line, one space after its code; a
-comment inside a link's argument list or index is placed by that construct's rules. Being always
-multi-line, such a chain wraps a list or chain that holds it (TOOL-25). Whether a comment-only line
-between two links lets the chain continue is Grammar §2.6's question (spec#178), not settled here;
-where it does, the comment keeps its own line at the continuation indent, above the next link.
+receiver on the opening line, each link on its own continuation line, `.` first — whatever the
+width. A comment that trailed the receiver or a link trails that output line, one space after its
+code; a comment inside the receiver, or inside a link's argument list or index, is placed by that
+construct's rules. Being always multi-line, such a chain wraps a list or chain that holds it
+(TOOL-25). A comment after the chain's **last** token does not make the chain multi-line and is not
+counted in its width, as for a one-line-eligible value-`if` or `match`: the width test alone joins
+or wraps the chain; joined, the comment trails the one line; wrapped, it stays on the last link's
+line, or trails the first output line where its own source line is the one expanded (TOOL-26).
+Whether a comment-only line between two links lets the chain continue is Grammar §2.6's question
+(spec#178), not settled here; where it does, the comment keeps its own line at the continuation
+indent, above the next link.
 
 **Why.** Comments are line-only (Grammar §2.5), so a chain with a comment inside it cannot be one
 line: the only choice is where it breaks. A member chain already has one broken shape, TOOL-29's, so
