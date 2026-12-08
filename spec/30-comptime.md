@@ -826,7 +826,8 @@ A conforming implementation MUST:
 
 1. treat runtime as the default phase and `comptime` as the explicit marker; treat `type`
    parameters as comptime without a marker; treat a constant expression as comptime by
-   its form, evaluate an integer one over exact integers and report a result outside its
+   its form, evaluate an integer one over exact integers, its `/`, `%`, `&`, `|`, `^` and `~`
+   giving the signed run-time operators' answers (CT-16), and report a result outside its
    context type, or a division by zero in it, as a compile-time diagnostic, evaluate a
    floating-point one per operation in its context's IEEE format, and let `unchecked`
    change neither; not auto-infer phase otherwise (§1.1);

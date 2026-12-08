@@ -618,15 +618,14 @@ only in their own positions, ordinary identifiers elsewhere. Whether `in.al`, `o
 conformance) refuses `out` and `scoped` as undecided (fixture
 `test/package/issue972_stem_contextual_reject/src/scoped.al`).
 
-**Decision (owner, 2026-12-08).** **No keyword is a stem, contextual ones included** (the brief's
-option 2): `in`, `out`, `scoped`, `is`, and any other word Grammar §2.3 lists as contextual, are not
-valid module file or directory stems, and such a package is ill-formed under MOD-17's diagnostic.
+**Decision (owner, 2026-12-08).** **No keyword is a stem, contextual ones included**: `in`, `out`,
+`scoped`, `is`, and any other word Grammar §2.3 lists as contextual, are not valid module file or
+directory stems, and such a package is ill-formed under MOD-17's diagnostic.
 
 **Why.** One rule with no position analysis. No real code is affected — at compiler and benchmarks
-`origin/main` (2026-12-08 brief), no file or directory in lib, test, src or benchmarks has such a stem
-apart from the refusal fixture. It is what the compiler does today for `out` and `scoped` (compiler
-PR #1944; `is` is not refused yet), and the refusal can be relaxed later without breaking programs
-(I10).
+`origin/main` (2026-12-08), no file or directory in lib, test, src or benchmarks has such a stem
+apart from the refusal fixture. A refusal can be relaxed later without breaking programs (I10). (The
+compiler already refuses `out` and `scoped`, compiler PR #1944; `is` is not refused yet.)
 
 **Rejected.** *A contextual keyword is a valid stem* (a module path segment is not one of the positions
 where these words are keywords) — it follows Grammar §2.3's general rule and frees names such as

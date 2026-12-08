@@ -391,7 +391,7 @@ minimal layer does not need — adding them changes neither the protocol shape n
 
 **Checked prelude operations and `unchecked` (CG-13, CT-11).** The checked operators and
 conversions of the **built-in** numeric interpretations — `+` `-` `*` (overflow), `/` `%`
-(division by zero, `MIN / -1`; `%` exists over the integer interpretations only, Concurrency §7.8),
+(division by zero, `MIN / -1`; `%` exists over the integer interpretations only, Concurrency §7.8, OP-11),
 narrowing conversions, array/slice indexing and
 sub-slicing bounds, a `str` index's bounds (which include its code-point boundary, §3.6) — are
 guarded by the **compiler at the operation site** (Concurrency
@@ -576,7 +576,7 @@ because the operator hides it. A caller who wants the views compared compares
 `str` view (`ptr(u8) → [u8] → str`) in one step, so a scanner walking a byte buffer (a lexer
 reading `base + off`, a byte offset on a `ptr(u8)`, Memory §4.5) names a lexeme without building
 the slice by hand. Its address is a `ptr(u8)`; an integer address is first made one with
-`bitcast(ptr(u8), a)` (Memory §4.5). It is a **raw operation: a call to it requires an enclosing
+`bitcast(ptr(u8), a)` (Memory §4.5; STD-14). It is a **raw operation: a call to it requires an enclosing
 `unchecked`** (`unchecked expr` or `unchecked { … }`, CG-7) and is ill-formed in checked code and
 under `no_unchecked` — the caller vouches that the `n` bytes at `p` are valid UTF-8 and outlive the
 view (the view aliases the storage, no copy), facts nothing in the call can check, so in checked

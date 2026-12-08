@@ -931,18 +931,18 @@ output must be byte-identical across implementations (TOOL-2), so this was an FN
 expression — an `expr` body, or a `block` body holding exactly one element that is an expression
 (`=> { true }`, kept with its braces; laid out as any block when the `match` is wrapped), the
 expression not itself always multi-line, with no `comptime for` arm template and no comment inside
-the `match` — is **one-line-eligible**. It is laid out on one line when it fits in 100 columns by
-§4.3.3's rule, as `match x { p1 => e1; p2 => e2 }` (`; ` between arms, one space inside the braces,
-no `;` after the last arm), and wrapped otherwise. Any other `match` is **always wrapped**. The
-wrapped form has each arm on its own line, one level beyond the `match` line, the closing `}` at the
-`match`'s indent, like the `comptime for` arm template. In it no `;` survives between arms or before
-the `}` (blank lines between arms follow §4.3.1). A trailing comment does not keep two arms of a
-wrapped `match`, or of a `comptime for` arm template, on one line — whether it trails the whole list
-or only some arms — and is not measured in the width of a one-line-eligible `match`; §4.3.4's
-suppression of re-wrapping still applies to every other construct on the line it trails, except a
-construct that is always multi-line (TOOL-24, TOOL-25); when the `match` is wrapped, the comment
-trails the first output line (TOOL-26). The source form stays well-formed (Grammar §2.6 is
-unchanged); only `fmt`'s output is fixed.
+the `match` — is **one-line-eligible** (a `comptime match` never is, TOOL-32). It is laid out on one
+line when it fits in 100 columns by §4.3.3's rule, as `match x { p1 => e1; p2 => e2 }` (`; ` between
+arms, one space inside the braces, no `;` after the last arm), and wrapped otherwise. Any other
+`match` is **always wrapped**. The wrapped form has each arm on its own line, one level beyond the
+`match` line, the closing `}` at the `match`'s indent, like the `comptime for` arm template. In it
+no `;` survives between arms or before the `}` (blank lines between arms follow §4.3.1). A trailing
+comment does not keep two arms of a wrapped `match`, or of a `comptime for` arm template, on one
+line — whether it trails the whole list or only some arms — and is not measured in the width of a
+one-line-eligible `match`; §4.3.4's suppression of re-wrapping still applies to every other
+construct on the line it trails, except a construct that is always multi-line (TOOL-24, TOOL-25);
+when the `match` is wrapped, the comment trails the first output line (TOOL-26). The source form
+stays well-formed (Grammar §2.6 is unchanged); only `fmt`'s output is fixed.
 
 **Amended (owner, 2026-12-02).** The 2026-11-08 rule, "always wrapped, no one-line form", is
 replaced by the eligibility rule above. The owner approved it as an exception to the standing
@@ -994,23 +994,23 @@ no trailing comment keep the `if` on one line (§4.3.4). The source form stays w
 
 **Amended (owner, 2026-12-02).** A value-`if` whose every branch block, through every `else if`
 link, holds exactly one element that is an expression, not itself always multi-line, and that has no
-comment inside it, is **one-line-eligible**. It is laid out on one line when it fits in 100 columns
-by §4.3.3's rule, as `if c { a } else { b }` (`else if` links on the same line, one space inside
-each branch's braces), and in the wrapped shape above otherwise. Any other value-`if` stays always
-wrapped. The owner approved this as an exception to the standing delegation's layout principle
-(TOOL-23 records the same exception, and `AGENTS.md` names it). The 2026-11-08 settlement, "always
-wrapped", is superseded. *Derived under the standing delegation for formatter layout (`AGENTS.md`),
-not the owner's wording:* what a value-`if` is for layout — the outermost `if` of a chain (its
-`else if` links take its layout) whose chain ends in `else` and that is not a non-final statement of
-a block (for example the value of a binding, an argument, operand or `return` value, an arm body, or
-a block's final element, so the final `if` of a procedure body is one), a syntactic test, since
-`fmt` has no types; an `if` that is a non-final statement keeps §4.3.2's block layout. What counts
-as a single expression (one element that is an expression, not always multi-line), that a branch
-block follows the construct's shape (on its line in the one-line form, laid out as any block when
-wrapped), that a comment inside the `if` makes it not eligible, and that a trailing comment after it
-is not counted in its width, a re-wrapping suppression it causes on an enclosing construct setting
-the line on which the `if` is measured (§4.3.4). These keep the layout a pure function of the source
-(TOOL-2).
+comment inside it, is **one-line-eligible** (a value-position `comptime if` never is, TOOL-32). It
+is laid out on one line when it fits in 100 columns by §4.3.3's rule, as `if c { a } else { b }`
+(`else if` links on the same line, one space inside each branch's braces), and in the wrapped shape
+above otherwise. Any other value-`if` stays always wrapped. The owner approved this as an exception
+to the standing delegation's layout principle (TOOL-23 records the same exception, and `AGENTS.md`
+names it). The 2026-11-08 settlement, "always wrapped", is superseded. *Derived under the standing
+delegation for formatter layout (`AGENTS.md`), not the owner's wording:* what a value-`if` is for
+layout — the outermost `if` of a chain (its `else if` links take its layout) whose chain ends in
+`else` and that is not a non-final statement of a block (for example the value of a binding, an
+argument, operand or `return` value, an arm body, or a block's final element, so the final `if` of a
+procedure body is one), a syntactic test, since `fmt` has no types; an `if` that is a non-final
+statement keeps §4.3.2's block layout. What counts as a single expression (one element that is an
+expression, not always multi-line), that a branch block follows the construct's shape (on its line
+in the one-line form, laid out as any block when wrapped), that a comment inside the `if` makes it
+not eligible, and that a trailing comment after it is not counted in its width, a re-wrapping
+suppression it causes on an enclosing construct setting the line on which the `if` is measured
+(§4.3.4). These keep the layout a pure function of the source (TOOL-2).
 
 **Why.** A value-`if` choosing between two short values is the language's conditional expression.
 `compiler/lib/` and `benchmarks/` write it on one line (`c : usize = if cap > 0 { cap } else { 1 }`,
@@ -1039,7 +1039,9 @@ answer: an FND-3 gap.
 **Decision (owner, 2026-11-08, under the standing delegation for formatter layout).** Option (a). A construct is **always multi-line**
 when its canonical layout has a line break whatever the width: the three always-wrapped
 constructs (since 2026-12-02, a `match` or value-`if` only when it is not one-line-eligible,
-TOOL-23, TOOL-24), a non-empty block, and any expression containing one. A list — call arguments,
+TOOL-23, TOOL-24; since 2026-12-08 also a value-position `comptime if` and a `comptime match`,
+TOOL-32, and a member chain with a comment between its first and last token, TOOL-33), a non-empty
+block, and any expression containing one. A list — call arguments,
 array/list literal, struct/enum constructor fields, parameters — with an always multi-line
 element is always wrapped, one element per line with the trailing comma; the element opens on its
 own line at the element indent, and the closing `)` / `]` stands on its own line. A
@@ -1280,6 +1282,9 @@ a diagnostic: on that declaration, a selector that is neither `entry` (written o
 `naked` is a located Semantic diagnostic, in any build where `entry` applies — an explicit calling
 convention, or no `@abi` at all where `@abi(entry)` does not apply (`Machine.Bare`,
 `no_abstractions`). `Container.com` needs nothing new: its default selector is already `naked`.
+The entry form is `fn()` or `fn() -> i32` under `raw` and the ABI appendix §3.3 table's forms under
+`libc`; a declaration of the required name in any other form — a result of a type other than `i32`
+among them — is a located Semantic diagnostic in both modes (reaffirmed 2026-12-08).
 
 **Why.** The prologue is a declared, documented per-target fact (ABI appendix §3.3), and the
 declaration it applies to is named in the manifest the package carries, so omitting the selector

@@ -51,7 +51,7 @@ several at once (see `CONTRIBUTING.md`).
 
 **Normative — a short call whose trailing variadic could take the allocator's argument is
 ill-formed, and the allocator may be named beside positional arguments (Functions §5.3, §5.5, §10
-item 6; FN-19, FN-16, FN-18; FN-5 and MEM-5 notes; glossary; aspects-map).** For a callee with one
+item 6; FN-19, FN-16, FN-17, FN-18; FN-5 and MEM-5 notes; glossary; aspects-map).** For a callee with one
 allocator parameter and a trailing variadic, such as `fmt : str, a : ptr(mut Arena), args : ...`, a
 call whose written and elided readings are both viable and differ in that the elided one gives the
 variadic more arguments — `f("{}", x)`, and equally `f("{}", ptr(mut ar), x)` — is a located

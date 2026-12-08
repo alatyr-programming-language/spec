@@ -1361,7 +1361,9 @@ A conforming implementation MUST:
 7. lay out aggregates exactly per §6 — declaration order, standard padding,
    rule-determined niches (§6.2; never an opaque optimizer), the raw-union
    payload/layout/construction/definitely-active rules of §6.3 with no hidden tag,
-   contiguous bounds-checked arrays, and zero-sized types emitting no bytes;
+   contiguous bounds-checked arrays whose built-in index and range-index bounds are of an
+   unsigned integer type, a signed one ill-formed (§6.4; OP-12), and zero-sized types emitting
+   no bytes;
 8. honor the §8 layout-control attributes as part of the type contract;
 9. implement `@require` exactly as the §8.1 constructor gate: distinct layout-identical
    identity; a comptime-known `fn(in U) -> bool`; non-owning `U`; comptime-only captures;
