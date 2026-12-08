@@ -81,7 +81,8 @@ and **deferred (additive) growth**.
   applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11); `if e is P` /
   `while e is P` test one pattern, defined as a `match` (CF-12).
 - `[x]` **8. Modules / visibility / packages.** Single tree (files-by-path + `mod{}`; a scanned file or
-  directory stem must be an identifier, else the package is ill-formed, MOD-17), private+`pub`-chain
+  directory stem must be an identifier that is no keyword or reserved word, contextual keywords included,
+  else the package is ill-formed, MOD-17, MOD-18), private+`pub`-chain
   (down-tree privacy) with module scopes nested along the tree, so an ancestor's names are in scope
   unqualified in a descendant and a descendant's own binding shadows them (MOD-16),
   import/reexport = declaration `name := path` (`use` removed, MOD-4), dep local namespace names (MOD-14),
