@@ -736,8 +736,10 @@ there declares a user-defined `Abi(...)` convention (§6.3).
 prologue/epilogue** (ABI appendix §3.3) — capture the platform's entry state, record it
 for `args`/`env` in the documented `alatyr_entry_state` static (emitted only when those
 are reachable), establish a frame, call the body, terminate the process with its result.
-The declared form is `fn()` or `fn() -> i32` — **no parameters**: the entry state is a
-per-target fact the prologue captures, so one source form is portable across containers.
+The declared form is `fn()` or `fn() -> R`, `R` an integer type (ABI appendix §3.3) — **no
+parameters**: the entry state is a per-target fact the prologue captures, so one source form is
+portable across containers. A result whose type's range exceeds `i32`'s is narrowed to the
+`i32` exit status, checked (ABI appendix §3.3).
 It is **not applicable** on `Os.none`, `Container.com`, under `startup = libc`, under
 `Limit.no_abstractions` (ABI appendix §3.3), or in a
 build whose `kind` is neither `executable` nor `object`; `@abi(naked)` is the entry form

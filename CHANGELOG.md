@@ -49,6 +49,18 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — under `startup = raw` the entry's result is any integer type, narrowed checked to the
+`i32` exit status (ABI appendix §3.1, §3.3, §7 item 3; Functions §6.4; TOOL-31, FN-12;
+aspects-map).** The entry declaration's form is `fn()` or `fn() -> R`, with `R` one of `u8`, `u16`,
+`u32`, `u64`, `usize`, `i8`, `i16`, `i32`, `i64` and `isize` (not `u128`, not a brand); 1.14.0
+admitted only `fn() -> i32`. The terminate step passes a result whose type's range lies within
+`i32`'s unchanged, with no check, and narrows a wider one to `i32` checked: an out-of-range value
+traps. `fn()` still exits with `0`. Under `startup = libc` the C form stays exact, and a `main` or
+`WinMain` result of another type is now a stated, located Semantic diagnostic. Real code motivates
+it: on compiler `0b468821`, 2538 test fixtures declare `main := fn() -> u64` and 2 `-> i32`.
+Rejected: `i32` only; any integer result under `libc` through a compiler-made wrapper (owner decision,
+2026-12-08).
+
 **Normative — a built-in index is of any unsigned integer type; a signed index is ill-formed (Type
 System §4.5, §6.4; Stdlib appendix §3.5, §3.6; OP-12; aspects-map).** The index of the built-in
 index operator — in `a[i]`, `a[i] = v`, `a[i] ⊕= rhs` and each bound of a range index on an array or
