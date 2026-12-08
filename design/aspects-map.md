@@ -141,7 +141,8 @@ and **deferred (additive) growth**.
   vector is drained, STD-11, a check guarded at comptime by `typeinfo(T).owning`, so absent for a non-owning `T`, STD-12;
   a store through a pointer to an owning place spec#97); `push`/`push_str`/`insert` return nothing and trap on
   allocation failure (`insert` ill-formed over an owning `V`), `HashMap`'s `replace` traps likewise and returns
-  the displaced `Option(V)`, their `try_` siblings return `Result(…, AllocError)` (STD-13).
+  the displaced `Option(V)`, their `try_` siblings return `Result(…, AllocError)` (STD-13);
+  `str_at` takes its address as `ptr(u8)`, a raw call still requiring `unchecked` (STD-14).
 - `[x]` **13. Tooling.** Manifest schema (configuration→build-plan), CLI, diagnostics (stage+span),
   cross-toolchain + reproducible builds (TOOL-1), the `@test` construct + `alatyr test` runner (TOOL-5),
   per-module compilation + the output-neutral content-addressable cache / incremental build (TOOL-6).
