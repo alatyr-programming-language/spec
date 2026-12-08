@@ -668,3 +668,26 @@ and close to an I11 silent value; the struct case would still fail, with a less 
 diagnostic. *An untyped literal takes its default type before the parameters are asked* —
 contradicts Declarations §3.4 ("the target place/parameter"), makes `P(20)` with a single `u64`
 conversion ill-formed, and sends brand literals to the crossing as the previous option does.
+
+### TYP-20. `bitcast` between a pointer and a floating-point type is ill-formed — spec#169
+*provenance: refines TYP-6's reinterpret class (Types §4.4); reads the grant-only integer↔pointer
+  crossing (Memory §4.5) · spec: Type System §4.4, §12 item 5*
+
+**Question.** Types §4.4 allowed `bitcast` between types of equal bit-width and named only
+pointer↔integer as a crossing that needs an `unchecked` grant. Whether `bitcast` between a pointer and
+a float of the same width (`bitcast(f64, p)`, `bitcast(ptr(u8), x)` with `x : f64`) is well-formed, and
+under what grant, was not said; `check` accepted `unchecked bitcast(ptr(S), x)` with `x : f64`
+(compiler#1789) and the IR keeps it refused (compiler#1862).
+
+**Decision (owner, 2026-12-08).** **Ill-formed** (the brief's option 1), in either direction, at any
+width and inside a grant too. The two-step form stays: `bitcast(f64, unchecked bitcast(usize, p))` on a 64-bit target.
+
+**Why.** Nothing in real code needs it: at compiler and benchmarks `origin/main` (2026-12-08 brief),
+`bitcast\(f(32|64),` matches 2 lines, both from an integer (`lib/std/serialize.al:161`,
+`test/issue1747_bitcast_equal_width_ok.al:5`), and no line casts between a pointer and a float in
+either direction. The explicit form stays expressible with the operations already defined (PRIN-1,
+CG-11), and the refusal can be relaxed later without breaking programs (I10).
+
+**Rejected.** *Well-formed under an `unchecked` grant, like pointer↔integer* — an address read as a
+float gives the same knowledge as one read as an integer, but it adds a second spelling of a crossing
+already expressible through `usize`, with no real use.

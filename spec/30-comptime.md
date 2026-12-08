@@ -79,11 +79,11 @@ floating-point one (`1.0 + 7 / 2`, 4.5 or 4.0) (spec#87).
 - **An integer constant expression is evaluated over exact integers, and its result is
   then checked.** Its integer literals are mathematical numbers (Type System §2.3) and its
   operators compute exactly, with no width and so no overflow: `+`, `-`, `*` and unary `-`
-  are the mathematical operations; `/` and `%` over non-negative operands are the quotient
-  and remainder, and `&`, `|` and `^` over non-negative operands the bitwise operations on
-  their binary forms. What `/` and `%` give when an operand is negative (`-7 / 2`), what
-  `&`, `|` and `^` give over a negative operand (`-8 & 255`), and what `~` gives (`~7`), are
-  open (spec#91). An unsigned context does not select the unsigned operations, whose `-` and `~`
+  are the mathematical operations; `/` and `%`, and `&`, `|`, `^` and `~`, give exactly the
+  answers of the same signed run-time operators, with no width (CT-16): `/` truncates toward
+  zero and `%` takes the sign of the dividend (`-7 / 2` is −3, `-7 % 2` is −1, `7 / -2` is −3),
+  and `&`, `|`, `^` and `~` act on the two's complement of unbounded width, so `~n` is
+  `−n − 1` (`~7` is −8, `-8 & 255` is 248, `-1 ^ 5` is −6). An unsigned context does not select the unsigned operations, whose `-` and `~`
   are taken modulo the width (Concurrency §6.5 for `-`, Type System §2.2 for `~`): the expression is
   computed without regard to the context type. Only the **result** of the integer constant
   expression as a whole is checked against the context type, exactly as one literal of that
@@ -95,8 +95,8 @@ floating-point one (`1.0 + 7 / 2`, 4.5 or 4.0) (spec#87).
   `x : u8 = 200 + 100` is rejected (300 does not fit `u8`), `x : u8 = -1` is rejected (−1
   does not fit `u8`; write the maximum, `255`, or `~u8(0)` — not a constant expression,
   `u8(0)` being a construction, so the fixed-width `~` over a `u8`), `x : i8 = -128` is
-  accepted, and `x : u64 = 1 - 2 + 3` is 2. Under every reading spec#91 weighs, `~` of a
-  non-negative integer is negative or ill-formed, so `x : u8 = ~0` and the mask in
+  accepted, and `x : u64 = 1 - 2 + 3` is 2. `~` of a non-negative integer is negative
+  (`~0` is −1), so `x : u8 = ~0` and the mask in
   `addr & ~7`, with `addr : usize`, are rejected too; the mask is written `addr & ~usize(7)`.
   A division or remainder by zero has no exact result and is a located compile-time
   diagnostic (CT-12).

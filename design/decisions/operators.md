@@ -332,6 +332,42 @@ run `f()` on a `Vec` and not on an array.
 
 ---
 
+### OP-13. A store evaluates its place first, then its right-hand side — spec#165
+*provenance: generalizes OP-10's order to every store; reads OP-2 (compound assignment, place before
+  `rhs`), CG-13 and I3 · spec: Memory §1.6; Type System §6.4*
+
+**Question.** In a plain store `place = rhs` whose target is not a built-in element
+(`deref(p()) = q()`, `xs[i].f = f()`, `s.f = g()`), the spec did not fix whether the place — its calls
+and the index guards inside it — is evaluated before or after the right-hand side. OP-10 fixed the
+order only for `a[i] = v` on an array or slice element, Memory §1.6 only for `place ⊕= rhs`. The
+compiler was inconsistent (at `3239c2e6`, `deref(pl(…)) = rv()` ran `rv` first and `xs[ix()].f = rv()`
+ran `ix` first), and the shared IR's store builds (compiler#1992: 63 `src/` functions at `stmt
+DerefAssign`, 31 at `stmt IndexAssign`) and compiler#2049 needed one order.
+
+**Decision (owner, 2026-12-08).** **The place first, then the right-hand side** (the brief's option 1).
+The place is evaluated first — its base, its indices and its dereferences, each index check at its own
+site (CG-13) — then the right-hand side, then the store. This is OP-10's element-store order and the
+order of `⊕=` (Memory §1.6): for a built-in element, the stored element's own check stays part of the
+store, after the right-hand side (OP-10).
+
+**Why.** One rule for every store, matching the three places the spec already fixed: OP-10's
+`a[i] = v` evaluates the base, the index, then `v`; Memory §1.6's `place ⊕= rhs` evaluates the place
+first; CG-13 keeps a guard at its own site, so `xs[10].f = f()` traps before `f()` runs, as
+`xs[10][0] = f()` already must. It is the order a reader takes from the text, with no hidden
+reordering (I3). Real code is unchanged: measured at compiler `206a7636` and benchmarks `f042420`,
+`deref(…) = …` is 60 library, 84 test and 208 `src/` lines, of which 12 `src/` lines have a call on
+both sides (`deref(word_at(nd, k)) = deref(word_at(d, k))`), and none depends on the order, because
+the calls on the two sides do not touch each other's state.
+
+**Rejected.** *The right-hand side first* — today's lowering of `deref(call) = call`, but it
+contradicts OP-10 for a nested element store `ss[i].a[k] = v`, where `i` is checked before `v`, so two
+orders would exist, and `xs[10].f = f()` would run `f()` before it traps. *Unspecified, with a program
+that observes the order ill-formed or implementation-defined* — whether a program observes it cannot be
+checked in general (the calls can write through pointers), so two conforming compilers would print
+different output for one program, the hole I11 and FND-3 rule out.
+
+---
+
 ### OP-12. A built-in index is of any unsigned integer type; a signed index is ill-formed — spec#238
 *provenance: refines OP-3 (the built-in index) and OP-9 (the `str` index); reads Declarations §3.2,
   §3.4 (the native signed default, a literal's context), CG-7 and CG-13 · spec: Type System §4.5,

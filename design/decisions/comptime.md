@@ -453,10 +453,9 @@ mathematical operations, and `/`, `%`, `& | ^` over non-negative operands the qu
 and bitwise operations; an unsigned context does not select the unsigned operations, and only the
 result of the integer expression as a whole is range-checked, not an integer operand of one of its
 integer operators (`x : u8 = 300 - 100` is 200); a zero divisor is a diagnostic, having no
-exact result. `~` of a non-negative integer is negative or ill-formed under every reading still
-open, so `~0 : u8` is rejected for the decision's own reason that `-1 : u8` is, and so is the mask in
-`addr & ~7` at `usize` (written `addr & ~usize(7)`). Three cases the decision does not settle stay
-open: an integer-literal expression more than a single literal (unary `-` included) at a
+exact result. `~` of a non-negative integer is negative (CT-16), so `~0 : u8` is rejected for the decision's own reason that `-1 : u8` is, and so is the mask in
+`addr & ~7` at `usize` (written `addr & ~usize(7)`). Of three cases the decision does not settle,
+two stay open and the third is settled by CT-16: an integer-literal expression more than a single literal (unary `-` included) at a
 floating-point context, whole or as an operand (`x : f64 = 7 / 2`, `-0`, `1.0 + 7 / 2` — spec#87); the domain and range check of a
 comparison's operands (`1 / 2 < 0.4`, `99999999999999999999 > 0` — spec#88); and `/`, `%` with a
 negative operand and the bitwise operators over negative values (`-7 / 2`, `~7`, `-8 & 255` —
@@ -485,3 +484,30 @@ numbers" to literals and constant expressions (a typed comptime value keeps its 
 §2.6) and §9.1 gives the examples; Memory §4.5's sentinel becomes `p == ~usize(0)` and `p == -1` is
 ill-formed; Declarations §3.4 cites the rule; Concurrency §6.5, its §8 item 7 and CC-8 note that the
 unsigned negation is the operator over a typed operand, not a constant expression's.
+
+### CT-16. An integer constant expression's `/`, `%` and bitwise operators agree with the signed run-time operators — spec#91
+*provenance: completes CT-14 (the per-operator meanings over exact integers) · spec: Comptime §1.1*
+
+**Question.** CT-14 evaluates an integer constant expression over exact integers and checks only the
+result, but gave `/` and `%` only over non-negative operands and `&`, `|`, `^` only over non-negative
+ones, and gave `~` no meaning. What `-7 / 2`, `-8 & 255` and `~7` are was open; the shared IR's folder
+was choosing an answer the spec had not given (compiler#1627, after PR #1612), and compiler#1536 left
+the same sub-cases at their current behaviour.
+
+**Decision (owner, 2026-12-08).** **Agree with the signed run-time operators** (the brief's option 1).
+Division truncates toward zero, `%` takes the dividend's sign, and `& | ^ ~` act on the two's
+complement of unbounded width (`~n = -n - 1`): `-7 / 2 = -3`, `-7 % 2 = -1`, `~7 = -8`,
+`-8 & 255 = 248`. CT-14's exactness and result check are unchanged, so `x : u8 = ~0` and `addr & ~7`
+at `usize` stay rejected (−1 and −8 do not fit), as under every reading the brief weighed.
+
+**Why.** A constant folded at compile time and the same expression on signed values at run time give
+one answer: no second arithmetic for the reader to learn (I1, I3), and the folder can be the run-time
+operator. No real code changes: at compiler and benchmarks `origin/main` (2026-12-08 brief), no
+constant expression in lib, src or benchmarks has a negative operand of these operators (the `~` and
+`& ~` uses are run-time ones, such as `(a | b) & ~s1` in `lib/base/u128.al:36`); the tests spell it
+only as backend wrong-value probes (`(0 - 65535) % 7`: 24 lines in 12 files and 11 in 8).
+
+**Rejected.** *Floor / Euclidean division* (`-7 / 2 = -4`, `-7 % 2 = 1`) — mathematically regular for
+exact integers, but compile-time and run-time `/` and `%` would disagree on signed values.
+*Ill-formed on a negative operand* — no new meaning to choose and relaxable later (I10), but `~` would
+never be usable in a constant expression, since exactness makes it always produce or need a negative.

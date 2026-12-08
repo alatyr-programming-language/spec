@@ -226,7 +226,11 @@ two spellings of one:
   undefined behavior the compiler exploits (I11). Where the reinterpretation crosses
   between a pointer and an integer — **in either direction** — this section's mechanics
   still apply, and Memory §4.5 confines the operation to an `unchecked` grant: explicit
-  and capability-requiring are not alternatives.
+  and capability-requiring are not alternatives. A `bitcast` between a pointer type and a
+  floating-point type (`f32`, `f64`), **in either direction**, is ill-formed even at equal
+  bit-width (TYP-20): the crossing is written in two steps through `usize`,
+  `bitcast(f64, unchecked bitcast(usize, p))` and `unchecked bitcast(ptr(T), bitcast(usize, x))` on a
+  64-bit target (`f32` there on a 32-bit one).
 
 `bitcast` is the only conversion in the **reinterpret** class; all others go through
 `T(value)`.
@@ -802,7 +806,7 @@ the check is absent and the rest of the order stands. This is the order of a lib
 `a[i] = v` ≡ `index_set(a, i, v)`, whose arguments are evaluated left to right (Functions §5.4)
 before its check runs inside the call, so `xs[10] = f()` runs `f()` and then traps alike for an
 array, a slice and a `Vec`; and the base and the index are evaluated before the right-hand side, as
-Memory §1.6 evaluates a compound assignment's place. A compound assignment `a[i] ⊕= rhs` checks
+every store evaluates its place first (Memory §1.6; OP-13). A compound assignment `a[i] ⊕= rhs` checks
 before `rhs` (Memory §1.6; OP-10).
 
 Indexing **through a pointer** auto-derefs one level: when the base has type
@@ -1345,7 +1349,7 @@ A conforming implementation MUST:
    may be implicit; where an in-scope `@convert` matches, the site denotes that
    conversion (§4.6) — make only **widen** implicit (and nothing implicit under
    `no_abstractions`), and keep `T(value)` (value conversion) and `bitcast` (equal-width
-   bit reinterpretation) as distinct
+   bit reinterpretation, never between a pointer and a floating-point type) as distinct
    operations (§4.2–4.4);
 6. build all types from the five layout primitives of §5.1 and provide no layout
    outside their composition;

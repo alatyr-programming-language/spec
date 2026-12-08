@@ -23,7 +23,8 @@ and **deferred (additive) growth**.
 - `[x]` **1. Language manifesto.** FND-4, FND-5: thesis, niche, pillars (I1–I11), non-goals (1–10).
 - `[x]` **2. Invariants and contracts.** I1–I11 (see invariants.md).
 - `[x]` **3. Execution and memory model.** Subnodes: vocabulary (MEM-6), storage classes (MEM-7), mutability
-  (MEM-7), pointers (MEM-8, refined by MEM-9 and MEM-10), keystone "storage+lifetime" — **one language reference (scoped) + a library
+  (MEM-7), pointers (MEM-8, refined by MEM-9 and MEM-10; `p + n` / `p - n` is a byte offset with `n`
+  unsigned, and `n + p` / `p - q` are ill-formed, MEM-17), keystone "storage+lifetime" — **one language reference (scoped) + a library
   allocator-provider menu over first-class reference tokens** via `@alloc(value)` (MEM-1/STD-1, reframed by MEM-3; `get` ordinary via a
   `scoped` second-class return, transient in checked code; every `Arena` an owning value consumed by `close`;
   `arena_over` over a caller buffer an `unchecked` call, except over a `@static` place, which is checked),
@@ -39,7 +40,7 @@ and **deferred (additive) growth**.
   protocol `alloc`, an `A : alloc`, or a concrete allocator type such as `Arena`, all elidable, a concrete
   one only with an elided argument of exactly its type (MEM-15; its `A` is inferred when it is elided,
   FN-17). Joint detailing is complete.
-- `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-19 (TYP-16, the
+- `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-20 (TYP-16, the
   literal default, is under aspect 5)
   (`bitsN` core + interpretations u/i/f,
   construction machinery, aggregates, layout control, value construction, `uint(N)` multiword unsigned
@@ -53,6 +54,7 @@ and **deferred (additive) growth**.
   components may take the struct field form, constructed by name with defaults omittable, and a nullary
   variant is spelled `N` only, never `N()`, TYP-17; a named-component variant's payload is the anonymous
   struct of its fields, and a pattern binds named components and struct fields by name, any subset, TYP-18).
+  A `bitcast` between a pointer and a floating-point type is ill-formed; it goes through `usize` (TYP-20).
   `@require` is the explicit non-owning-underlying constructor gate with an ordinary ABI
   predicate call (TYP-12).
 - `[x]` **5. Declarations and bindings.** Unified form `name:type=value` (FN-1), scope/shadowing/order,
@@ -87,7 +89,8 @@ and **deferred (additive) growth**.
 - `[x]` **9. Comptime and generics.** Boundary (CT-7; a constant expression — literals
   combined by the built-in scalar operators, `-16`, `0 - 1` — is comptime by its form, CT-13; an integer one is
   computed exactly and its result checked like a literal, `-1 : u8` rejected and `-128 : i8` accepted, `unchecked`
-  changing nothing, a floating-point one per operation in its IEEE format, CT-14; open: spec#86, #87, #88, #91), generics (CT-3; a variant constructor written through an unapplied type-function, `Option.None`, takes its type arguments from the slot it fills, CT-15), constraint-predicates (CT-4),
+  changing nothing, a floating-point one per operation in its IEEE format, CT-14; its `/`, `%` and `& | ^ ~` give the signed
+  run-time operators' answers, `-7 / 2` = −3, `~7` = −8, CT-16; open: spec#86, #87, #88), generics (CT-3; a variant constructor written through an unapplied type-function, `Option.None`, takes its type arguments from the slot it fills, CT-15), constraint-predicates (CT-4),
   comptime execution (CT-8), introspection (CT-6; every `TypeInfo` case carries `owning`, whether `T` is owning, STD-12) + comptime field projection `a.(f)` (TYP-9) + comptime
   variant matching `T.(v)` (CT-9 — together making the v1 structural derives ordinary library code over
   `typeinfo` for **every** type, struct/array/enum, with no comparison built into the compiler's checker or
@@ -101,6 +104,8 @@ and **deferred (additive) growth**.
   a write into the element through it, `a[i].f = x`, is refused, OP-8; a `str` index is the built-in slice read
   plus the code-point-boundary check, a read-only place, so `ptr(s[0])` is well-formed, OP-9;
   a built-in element store `xs[i] = v` evaluates the base, the index, then `v`, then the bounds check, OP-10;
+  every store `place = rhs` evaluates the place first — its base, indices and dereferences, each index
+  check at its own site — then `rhs`, OP-13;
   `f32` / `f64` have no `%`, and `%` with a floating-point operand is ill-formed, OP-11;
   a built-in array/slice/`str` index, and each array/slice range bound, is of any unsigned integer type, a signed one
   ill-formed with a diagnostic suggesting `: usize`, OP-12).

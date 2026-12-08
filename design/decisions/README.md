@@ -34,11 +34,11 @@ resolve design forks. Terms are defined once in **`../glossary.md`**.
 |------|-------|-----|
 | `principles.md` | Principles & priorities (cross-cutting) | PRIN-1..7 |
 | `foundations.md` | Methodology, conformance, limits, niche | FND-1..13 |
-| `memory.md` | Memory, lifetime, ownership, allocation | MEM-1..16 |
-| `types.md` | Types, layout, branding, construction | TYP-1..19 |
+| `memory.md` | Memory, lifetime, ownership, allocation | MEM-1..17 |
+| `types.md` | Types, layout, branding, construction | TYP-1..20 |
 | `functions-abi.md` | Functions, declarations, ABI | FN-1..18 |
-| `comptime.md` | Comptime, generics, protocols, introspection | CT-1..15 |
-| `operators.md` | Operators, indexing, member access, conversions | OP-1..12 |
+| `comptime.md` | Comptime, generics, protocols, introspection | CT-1..16 |
+| `operators.md` | Operators, indexing, member access, conversions | OP-1..13 |
 | `control-flow.md` | Control flow, labels, errors (`?`/`!`, Tryable) | CF-1..12 |
 | `modules.md` | Modules, visibility, packages, paths | MOD-1..17 |
 | `codegen.md` | Codegen, lowering, optimization, backends, conventions | CG-1..19 |

@@ -49,6 +49,36 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — an integer constant expression's `/`, `%` and bitwise operators agree with the signed
+run-time operators (Comptime §1.1; CT-16, CT-14; aspects-map).** Over exact integers, `/` truncates
+toward zero, `%` takes the sign of the dividend, and `&`, `|`, `^` and `~` act on the two's complement
+of unbounded width: `-7 / 2` is −3, `-7 % 2` is −1, `~7` is −8, `-8 & 255` is 248. The result is still
+checked against the context type, so `x : u8 = ~0` stays rejected (spec#91; owner decision,
+2026-12-08).
+
+**Normative — `bitcast` between a pointer and a floating-point type is ill-formed (Type System §4.4,
+§12 item 5; TYP-20; aspects-map).** `bitcast(f64, p)` with `p` a pointer and `bitcast(ptr(T), x)` with
+`x : f32` or `f64` are located compile errors, at equal width and inside an `unchecked` grant too. The
+crossing is written in two steps through `usize`: `bitcast(f64, unchecked bitcast(usize, p))` on a
+64-bit target (spec#169; owner decision, 2026-12-08).
+
+**Normative — a store evaluates its place first, then its right-hand side (Memory §1.6; Type System
+§6.4; OP-13; aspects-map).** In `place = rhs` the place is evaluated first — its base, its indices and
+its dereferences, left to right, each index check at its own operation site (CG-13) — then `rhs`, then
+the store. So `deref(p()) = q()` runs `p()` before `q()`, and `xs[10].f = f()` traps before `f()`
+runs. A built-in element store `a[i] = v` keeps OP-10's order, its own bounds check after `v`
+(spec#165; owner decision, 2026-12-08).
+
+**Normative — pointer arithmetic counts bytes (Memory §4.5, §8 item 5; MEM-17; aspects-map).** Inside
+an `unchecked` grant, `p + n` and `p - n` with `p : ptr(T)` (or `ptr(mut T)`) and `n` of an unsigned
+integer type are the address `n` bytes past and before `p` — the machine add or subtract with `n`
+widened to the address width and the ISA's wrap — whatever `T` is. The result has `p`'s type. The
+element step is written `p + i * T.size()`. A signed `n` is ill-formed, a non-negative literal `n` is
+well-formed. `n + p` and `p - q` are ill-formed; a distance is `bitcast(usize, p) - bitcast(usize, q)`.
+Since the result is a pointer, `str_at(src + p, n)` with `src` a pointer passes a pointer to a `usize`
+parameter and is ill-formed; it is written `str_at(bitcast(usize, src) + p, n)` (spec#170, spec#265;
+owner decision, 2026-12-08).
+
 **Normative — under `startup = raw` the entry's result is any integer type, narrowed checked to the
 `i32` exit status (ABI appendix §3.1, §3.3, §7 item 3; Functions §6.4; TOOL-31, FN-12;
 aspects-map).** The entry declaration's form is `fn()` or `fn() -> R`, with `R` one of `u8`, `u16`,

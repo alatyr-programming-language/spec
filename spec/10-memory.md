@@ -105,9 +105,12 @@ Every expression is classified as either a **place-expression** or a
 The fundamental operations relating values and places are:
 
 - **Load** (place → value): reading a place in value context yields its value.
-- **Store** (value → place): assignment evaluates the right-hand value-expression
-  and writes it into the left-hand place-expression (for an array or slice element, the order
-  of the place, the value and the bounds check is Type System §6.4's).
+- **Store** (value → place): assignment `place = rhs` evaluates the left-hand place-expression
+  first — its base, its indices and its dereferences, left to right, each index check at its own
+  operation site (CG-13) — then the right-hand value-expression, and then writes the value into
+  the place (OP-13). So in `deref(p()) = q()` and `xs[i].f = f()`, `p()` runs before `q()` and `i`
+  is checked before `f()` runs. For an array or slice element the stored element's own bounds
+  check comes after the right-hand side, as part of the store (Type System §6.4; OP-10).
 - **Address-of** (place → address): yields the address of a memory-resident place
   (§4).
 - **Dereference** (address → place): yields the place that an address denotes
@@ -435,6 +438,18 @@ as an integer — **ungranted**, and that read is ill-formed; a block grant `unc
 crossing inside its block. Checked code traverses by
 **bounds-checked indexing** through typed arrays and slices; therefore checked
 code contains no pointer-arithmetic UB.
+
+**Pointer arithmetic counts bytes.** For `p` of type `ptr(T)` or `ptr(mut T)` and `n` of an
+unsigned integer type, `p + n` and `p - n` are the address `n` bytes past and `n` bytes before `p`:
+the machine add or subtract of `p`'s address and `n` widened to the address width, whatever `T`
+is. A signed `n` is ill-formed. A non-negative integer literal or constant expression is a
+well-formed `n` (it is not given the native signed default and refused), and a negative one is a
+compile error, as for a built-in index (Type System §6.4; which unsigned type a literal takes is
+open there too, spec#249). So `p + 1` on a `ptr(u64)` is the next byte, not the next element; the
+element step is written out, `p + i * T.size()` (I1, CG-11). The result has `p`'s type, `ptr(T)` with `p`'s permission. An
+address that overflows takes the ISA's wrap (below). `n + p` and `p - q` with `q` a pointer are
+not pointer arithmetic and are ill-formed; a distance is written
+`bitcast(usize, p) - bitcast(usize, q)` (MEM-17).
 
 **A pointer meeting an integer is the same capability.** Comparing a pointer with an
 integer — `p == 0`, `p != 0`, `p < 4096` — is listed here rather than in the comparison
@@ -1165,7 +1180,7 @@ A conforming implementation MUST:
    definite assignment — at compile time (§3);
 5. represent pointers as non-null `ptr(T)`/`ptr(mut T)`, represent absence
    as a niche-`0` `Option(ptr(T))`, enforce monotonic permissions, and confine
-   pointer arithmetic, integer↔pointer in either direction (including `str_at` and a
+   pointer arithmetic (a byte offset, §4.5), integer↔pointer in either direction (including `str_at` and a
    pointer read out as `usize`), and a pointer meeting an integer at a comparison
    (§4, §4.5) to an `unchecked` grant / assembly;
 6. guarantee temporal safety in checked code via the §5 mechanisms (statically for
