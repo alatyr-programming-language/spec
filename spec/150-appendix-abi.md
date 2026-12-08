@@ -311,8 +311,10 @@ function the program must supply, by exact name and form:
 
 That declaration MUST be **root-level** so its symbol is unprefixed (Modules §6.1), or carry
 an exact `@export` of the name above; it is emitted and is the artifact's reachability root
-exactly as `entry`'s declaration is under `raw` (Modules §6.4). The wide (`w`-prefixed)
-CRT entry forms are **additive** (FND-6): v1 fixes the narrow ones.
+exactly as `entry`'s declaration is under `raw` (Modules §6.4). Declaring it in any other
+form — a result of a type other than `i32` among them — is a located **Semantic**
+diagnostic, as any form other than `fn()` / `fn() -> i32` is under `raw`. The wide
+(`w`-prefixed) CRT entry forms are **additive** (FND-6): v1 fixes the narrow ones.
 
 ---
 

@@ -1260,7 +1260,8 @@ operators it would break after; with this entry no layout breaks there.
 FN-12 (the selector was opt-in only); closes the gap of an entry declaration with neither `@abi(entry)`
 nor `@abi(naked)`; restates the default in TOOL-3, TOOL-7 and TOOL-14 · spec: ABI appendix §3.3, §7
 item 3; Manifest appendix §3.1, §3.2, §3.7; Tooling §2.2, §4, §4.1, §7 items 5 and 7; Functions §6.4,
-§10 item 7 · owner decision 2026-12-02, after the decision audit*
+§10 item 7 · owner decision 2026-12-02, after the decision audit; reaffirmed 2026-12-08 (spec#261
+reverted)*
 
 **Question.** Under the default `startup = raw` the process starts in the declaration `Target.entry`
 names, default `"_start"`. A program got the per-target prologue — `args`/`env`, the body's result as
@@ -1293,7 +1294,14 @@ compiler does not guess a frame there: it asks for `@abi(naked)`.
 the explicit form is noise on every program. *Implicitly `naked` where `entry` does not apply* — an
 entry written as an ordinary function would silently lose its frame; a diagnostic is the honest
 answer. *Keep `"_start"` as the default* — it is a linker convention, not a name the program's
-author chooses, and `libc` already settled on `main`.
+author chooses, and `libc` already settled on `main`. *Any integer result under `raw`, narrowed
+checked to `i32`* (recorded 2026-12-08 in spec#261, reverted the same day) — every hosted OS's
+exit status is a 32-bit integer (the exit syscall, `exit`, `ExitProcess`, the C `main`), so a wider
+type adds nothing an explicit `i32(x)` does not (PRIN-1), and with 8 bits visible through `wait` on
+POSIX `-> u64` promises a status that does not exist; where there is no platform entry contract
+(`Machine.Bare`, `Container.com`) the entry is `naked` and has no result; and one form serves both
+`raw` and `libc`. Test fixtures declaring `main := fn() -> u64` use the result as a test-answer
+channel, not as an exit status, so they are no evidence of how an entry is written.
 
 ### TOOL-32. A value-position `comptime if` and a `comptime match` are always multi-line — spec#222
 *provenance: bounds TOOL-23 and TOOL-24 (the owner's one-line exception) to the runtime `if` and

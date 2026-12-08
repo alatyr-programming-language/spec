@@ -49,6 +49,13 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — under `startup = libc` a `main` or `WinMain` of another form is a located diagnostic
+(ABI appendix §3.3; TOOL-31).** The entry form stays `fn()` or `fn() -> i32` under `raw` and the
+`libc` table's forms under `libc`, as in 1.14.0; a declaration of the required name in any other
+form, a result of a type other than `i32` among them, is a located Semantic diagnostic in both
+modes. Rejected: any integer entry result under `raw`, narrowed checked to `i32` (spec#261,
+reverted; owner decision, 2026-12-08).
+
 **Normative — a contextual keyword is not a valid module stem (Modules §1, §11 item 1; MOD-18,
 MOD-17; aspects-map).** A scanned source file or directory whose stem is a contextual keyword — `in`,
 `out`, `scoped`, `is`, or any other Grammar §2.3 lists as contextual — makes the package ill-formed,
