@@ -393,13 +393,9 @@ tests), and a wider step already writes its scale and bitcasts (29 `src/` sites 
 build as a byte offset for any pointee. The element step stays expressible as `p + i * T.size()`
 (I1, CG-11).
 
-**Consequence for the byte views (not in the brief).** `str_at` takes its address as `usize` (Stdlib
-appendix §3.6), and the checker accepted `str_at(src + p, n)` with `src : ptr(u8)` only because it typed
-`p + n` as an integer (compiler#529). With `p + n : ptr(T)` — the result type of every option the brief
-weighed — such a call passes a pointer to a `usize` parameter, which no implicit conversion allows
-(Type System §4.3), so it is ill-formed until it is written `str_at(bitcast(usize, src) + p, n)` (about
-2000 lines and 2500 such calls in the compiler's `src/` at `origin/main`, 2026-12-08). Whether `str_at` should take a
-`ptr(u8)` instead is a separate question (spec#265).
+**Consequence for the byte views (not in the brief).** With `p + n : ptr(T)`, `str_at(src + p, n)`
+passes a pointer, so `str_at` takes its address as `ptr(u8)` and the byte views stay as written
+(STD-14, spec#265).
 
 **Rejected.** *Elements of `T`* (`p + n` is `n × T.size()` bytes, Type System §6.4's stride) —
 `p + 1` would step an array, but any of the 66 functions that adds a byte offset to a wide pointer

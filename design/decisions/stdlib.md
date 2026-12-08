@@ -647,3 +647,30 @@ the only way to observe exhaustion. *`insert` returns the replaced `Option(V)`* 
 `compiler/test/` reads its result, and every call that ends a function with no result would be
 written `_ := m.insert(k, v)` (Functions §3.3); the one-step exchange is `replace`. *The name `swap`*
 — it reads as exchanging two places, as `Vec`'s `swap(i, j)` does.
+
+### STD-14. `str_at` takes its address as `ptr(u8)` — spec#265
+*provenance: refines STD-1 (the appendix's `str` operation set) and CG-7's raw `str_at` call (the
+  appendix signature `str_at(in p : usize, in n : usize)`); follows MEM-17's `p + n : ptr(T)` · spec:
+  Stdlib appendix §3.6; Memory §4.5, §8 item 5 · owner decision 2026-12-08, spec#265*
+
+**Question.** `str_at(in p : usize, in n : usize) -> str` took the address as an integer. MEM-17 types
+`p + n` on `p : ptr(T)` as `ptr(T)`, so the byte-view idiom `str_at(src + p, n)` with `src : ptr(u8)`
+passes a pointer to a `usize` parameter, which no implicit conversion allows (Type System §4.3). It was
+accepted only because the checker typed `p + n` as an integer (compiler#529). At compiler `0b468821`
+(2026-12-08), `git grep -E 'str_at\(\(?src *\+'` matches 2026 lines in `src/`, 2491 calls.
+
+**Decision (owner, 2026-12-08).** **`str_at(in p : ptr(u8), in n : usize) -> str`**, replacing the
+`usize` parameter; there is no second overload (FN-7). It is the raw inverse of `bytes`: it pairs a byte
+pointer with a length as a `str` view (`ptr(u8) → [u8] → str`). A call still requires an enclosing
+`unchecked` and is ill-formed in checked code and under `no_unchecked` (CG-7), because the caller
+vouches that the `n` bytes at `p` are valid UTF-8 and outlive the view (I11). It no longer converts an
+integer to a pointer (Memory §4.5); an integer address is made a pointer first, with `bitcast(ptr(u8), a)`.
+
+**Why.** With MEM-17 the address a scanner computes is already a `ptr(u8)`, so the ~2000 lines of
+`str_at(src + p, n)` stay as written. Keeping `usize` would make each one
+`str_at(bitcast(usize, src) + p, n)`: a pointer read out as an integer and turned back into a pointer
+inside `str_at`, two raw conversions that carry no information (I1, I2).
+
+**Rejected.** *Keep `usize`* — about 2000 lines rewritten with a pointer-to-integer round trip.
+*Both overloads* (`usize` and `ptr(u8)`, FN-7) — keeps a raw integer form nothing needs, since
+`bitcast(ptr(u8), a)` already expresses it (PRIN-1).

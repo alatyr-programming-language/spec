@@ -49,6 +49,13 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — `str_at` takes its address as `ptr(u8)` (Stdlib appendix §3.6; Memory §4.5, §8 item 5;
+STD-14, MEM-17, CG-7; aspects-map).** The signature is `str_at(in p : ptr(u8), in n : usize) -> str`,
+replacing the `usize` address, with no second overload (FN-7); a call passing an integer address is
+ill-formed, the address being written `bitcast(ptr(u8), a)`. A call still requires `unchecked` and is ill-formed in checked code
+and under `no_unchecked`, the caller vouching that the `n` bytes at `p` are valid UTF-8 and outlive
+the view; it is no longer an integer-to-pointer conversion (spec#265; owner decision, 2026-12-08).
+
 **Normative — under `startup = libc` a `main` or `WinMain` of another form is a located diagnostic
 (ABI appendix §3.3; TOOL-31).** The entry form stays `fn()` or `fn() -> i32` under `raw` and the
 `libc` table's forms under `libc`, as in 1.14.0; a declaration of the required name in any other
@@ -96,9 +103,8 @@ integer type are the address `n` bytes past and before `p` — the machine add o
 widened to the address width and the ISA's wrap — whatever `T` is. The result has `p`'s type. The
 element step is written `p + i * T.size()`. A signed `n` is ill-formed, a non-negative literal `n` is
 well-formed. `n + p` and `p - q` are ill-formed; a distance is `bitcast(usize, p) - bitcast(usize, q)`.
-Since the result is a pointer, `str_at(src + p, n)` with `src` a pointer passes a pointer to a `usize`
-parameter and is ill-formed; it is written `str_at(bitcast(usize, src) + p, n)` (spec#170, spec#265;
-owner decision, 2026-12-08).
+`str_at(src + p, n)` with `src : ptr(u8)` stays well-formed, as `str_at` now takes a `ptr(u8)` (STD-14;
+spec#170; owner decision, 2026-12-08).
 
 **Normative — a built-in index is of any unsigned integer type; a signed index is ill-formed (Type
 System §4.5, §6.4; Stdlib appendix §3.5, §3.6; OP-12; aspects-map).** The index of the built-in

@@ -414,9 +414,8 @@ identity; Type System chapter).
 
 Pointer arithmetic and an integer↔pointer conversion **in either direction** are
 capability-requiring operations: fabricating a pointer from an integer (`bitcast` to a pointer
-type, or a `str` view at an integer address, `str_at` — Stdlib appendix §3.6), and reading a
-pointer out as an integer **value** (`bitcast` to `usize`, the only *operator* that keeps the
-program's meaning explicit — UFCS `p.bitcast(usize)` is the same operator, Type System §4.4, not a second
+type), and reading a pointer out as an integer **value** (`bitcast` to `usize`, the only *operator*
+that keeps the program's meaning explicit — UFCS `p.bitcast(usize)` is the same operator, Type System §4.4, not a second
 permission). A derived `Eq`/`Ord`/`Hash` over a whole pointer reaches that read too, but **granted where
 it is generated**: Stdlib appendix §2.6's derive expands to library code that spells its `Pointer` arm as
 `unchecked bitcast(usize, …)`, so the crossing is named and granted inside the generated body and the
@@ -1180,7 +1179,7 @@ A conforming implementation MUST:
    definite assignment — at compile time (§3);
 5. represent pointers as non-null `ptr(T)`/`ptr(mut T)`, represent absence
    as a niche-`0` `Option(ptr(T))`, enforce monotonic permissions, and confine
-   pointer arithmetic (a byte offset, §4.5), integer↔pointer in either direction (including `str_at` and a
+   pointer arithmetic (a byte offset, §4.5), integer↔pointer in either direction (including a
    pointer read out as `usize`), and a pointer meeting an integer at a comparison
    (§4, §4.5) to an `unchecked` grant / assembly;
 6. guarantee temporal safety in checked code via the §5 mechanisms (statically for

@@ -550,7 +550,7 @@ byte_len(in self) -> usize             # O(1)
 codepoint_count(in self) -> usize      # O(n)
 chars(in self) -> CharIter             # iterate code points (Iterator, §2.4)
 bytes(in self) -> [u8]                 # the underlying bytes
-str_at(in p : usize, in n : usize) -> str   # raw view: `n` bytes at address `p` (raw inverse of `bytes`; a call requires `unchecked`)
+str_at(in p : ptr(u8), in n : usize) -> str   # raw view: the `n` bytes at `p` (raw inverse of `bytes`; a call requires `unchecked`)
 ```
 
 Indexing by **byte** offset, `s[i] : u8`, is the **built-in slice read** over the `str`'s
@@ -572,16 +572,17 @@ computed `str`, say — are `==` while their `ptr`s differ. The cost is **O(n)**
 because the operator hides it. A caller who wants the views compared compares
 `bytes(a).ptr` (and the lengths), as for `[T]`.
 
-`str_at(p, n)` is the **raw inverse of `bytes`**: it reinterprets the `n` bytes at
-address `p` as a `str` (`usize → ptr(u8) → [u8] → str`) in one step, so a scanner
-walking a byte buffer by address (a lexer reading `base + offset`) names a lexeme without
-the three-line pointer dance. It is a **raw operation: a call to it requires an enclosing
+`str_at(p, n)` is the **raw inverse of `bytes`**: it pairs a byte pointer with a length as a
+`str` view (`ptr(u8) → [u8] → str`) in one step, so a scanner walking a byte buffer (a lexer
+reading `base + off`, a byte offset on a `ptr(u8)`, Memory §4.5) names a lexeme without building
+the slice by hand. Its address is a `ptr(u8)`; an integer address is first made one with
+`bitcast(ptr(u8), a)` (Memory §4.5). It is a **raw operation: a call to it requires an enclosing
 `unchecked`** (`unchecked expr` or `unchecked { … }`, CG-7) and is ill-formed in checked code and
-under `no_unchecked` — it fabricates a pointer from an integer (Memory §4.5), so in checked code it
-would read arbitrary memory (I11). At the visible `unchecked` the caller vouches that the `n` bytes
-at `p` are valid UTF-8 and outlive the view (the view aliases the storage, no copy):
-`s := unchecked str_at(base + off, len)`. A view that breaks either fact has **hardware-defined**
-behavior when read, never UB (I11). The function's body does the pointer work once; it does not
+under `no_unchecked` — the caller vouches that the `n` bytes at `p` are valid UTF-8 and outlive the
+view (the view aliases the storage, no copy), facts nothing in the call can check, so in checked
+code it would read memory nothing vouches for and admit bytes that are not UTF-8 as a `str` (I11).
+A call reads `s := unchecked str_at(base + off, len)` with `base : ptr(u8)`. A view that breaks either fact has **hardware-defined**
+behavior when read, never UB (I11). The function's body builds the view once; it does not
 make its call checked — `unchecked` is non-transitive (CG-7), so the obligation stays with the
 caller.
 
