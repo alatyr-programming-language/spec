@@ -81,7 +81,9 @@ and **deferred (additive) growth**.
 - `[x]` **7. Control flow.** Raw asm (labels/jumps) + structured (if/match/loop/while/for/
   break/return) in a single language (CF-1/FND-9); match exhaustive; safety via MEM-2/TYP-8; `for x in e`
   applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11); `if e is P` /
-  `while e is P` test one pattern, defined as a `match` (CF-12).
+  `while e is P` test one pattern, defined as a `match` (CF-12); a range's element type is the common
+  type of its bounds, a literal bound taking the other's type, two literal bounds the native signed
+  default (CF-13).
 - `[x]` **8. Modules / visibility / packages.** Single tree (files-by-path + `mod{}`; a scanned file or
   directory stem must be an identifier that is no keyword or reserved word, contextual keywords included,
   else the package is ill-formed, MOD-17, MOD-18), private+`pub`-chain

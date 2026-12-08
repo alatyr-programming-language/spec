@@ -785,15 +785,17 @@ index (`i8` … `i64`, `isize`) is **ill-formed**, a Semantic diagnostic located
 expression that suggests declaring the counter `: usize` (`mut i : usize = 0`). So `mut i := 0`,
 whose type is the native signed integer (Declarations §3.2), indexes nothing until it is annotated.
 A non-negative integer literal or constant expression is a well-formed index (it is not given the
-native signed default and refused); a negative constant (`a[-1]`) is a compile error, since no
-unsigned type represents it (§9.1); which of the five types a literal index takes is open
-(spec#249). (A `str`'s range index is open, spec#78.) The bounds check compares the unsigned value
-of the index, or of each range bound, with the base's length; on a target whose `usize` is narrower
-than the index type, a value above the `usize` range exceeds every length, so it is out of range and
-traps. Inside `unchecked` the check is dropped, as for every built-in index (CG-7). The rule is the
-**built-in** operator's: on a library aggregate the index is an argument of its own `at` /
-`index_set` / `index_range` and has the type that function declares (`Vec(T)`'s `at` takes `i :
-usize`, Stdlib appendix §6; §4.5, OP-3) (OP-12).
+native signed default and refused), while the variable of a `for` or `comptime for` over a range is
+a binding, of the range's element type (Control Flow §6; CF-13), so `for i in 0..3 { a[i] }` is
+ill-formed and `for i in 0..n { a[i] }` with `n : usize` is not; a negative constant (`a[-1]`) is a
+compile error, since no unsigned type represents it (§9.1); which of the five types a literal index
+takes is open (spec#249). (A `str`'s range index is open, spec#78.) The bounds check compares the
+unsigned value of the index, or of each range bound, with the base's length; on a target whose
+`usize` is narrower than the index type, a value above the `usize` range exceeds every length, so it
+is out of range and traps. Inside `unchecked` the check is dropped, as for every built-in index
+(CG-7). The rule is the **built-in** operator's: on a library aggregate the index is an argument of
+its own `at` / `index_set` / `index_range` and has the type that function declares (`Vec(T)`'s `at`
+takes `i : usize`, Stdlib appendix §6; §4.5, OP-3) (OP-12).
 
 **The order of an element store.** A store `a[i] = v` into an array or slice element (Stdlib
 appendix §3.5) runs in this order: the base `a` is evaluated, then the index `i`; then the
