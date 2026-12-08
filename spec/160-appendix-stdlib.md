@@ -105,7 +105,8 @@ loop. A type is **iterable** if it provides `iter(in self) -> I` where `I` is an
 itself iterable** — in particular a container whose `iter` returns a **slice `[T]`** (e.g. `Vec`)
 is iterable: `for` iterates the returned slice directly (the built-in counted loop), so no `next`
 iterator is required. Ranges (`a..b`, `a..=b`), slices `[T]`, and arrays satisfy iterable from the
-prelude. An **owning** iterable (`Vec(T)`, §6; MEM-12) takes `self` of `iter` by scoped reference
+prelude; a range yields its element type, the common type of its bounds (Control Flow §6; CF-13).
+An **owning** iterable (`Vec(T)`, §6; MEM-12) takes `self` of `iter` by scoped reference
 (`in self : ptr(Self)`), since passing an owning value `in` consumes it (Memory §5.9), as an owning
 allocator takes `mechanism`'s (§5.1). `for x in e` applies `iter` to `e` as a UFCS receiver,
 `e.iter()`, with auto-ref (Control Flow §6; CF-11), so `for x in v` borrows `v`, and

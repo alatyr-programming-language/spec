@@ -389,7 +389,8 @@ index (spec#78). The bounds check compares the unsigned value with the length; w
 narrower than the index type, a value above the `usize` range is out of range and traps; inside
 `unchecked` the check is dropped (CG-7). The rule is the built-in operator's only: a library
 aggregate's index is an argument of its own `at` / `index_set` / `index_range`, of the type that
-function declares (`Vec(T)`'s `at` takes `usize`; OP-3).
+function declares (`Vec(T)`'s `at` takes `usize`; OP-3). A `for` variable is not a literal: it has
+its range's element type (CF-13, spec#250), so `for i in 0..n` indexes when `n` is unsigned.
 
 **Why.** It matches how indices are written. Measured on 2026-12-07 (index sites classified by the
 type their file declares the index name with): of 348 sites in the compiler's user-style test

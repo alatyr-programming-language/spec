@@ -499,7 +499,9 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
 
 - **Range** — the value `a..b` (**half-open**, `a ≤ x < b`) or `a..=b` (**inclusive**); used in
   slicing (`s[lo..hi]`, open-ended `s[lo..]`/`s[..hi]`/`s[..]`) and `match` patterns (Control
-  Flow §5.4). `..=` is what reaches a type's maximum (`0..=255`).
+  Flow §5.4). `..=` is what reaches a type's maximum (`0..=255`). Iterated by `for` / `comptime for`,
+  it yields its **element type**, the common type of its bounds: a literal bound takes the other's
+  type (`0..n`, `n : usize`, yields `usize`), two literal bounds the native signed default (CF-13).
 
 - **`embed`** — the comptime builtin `embed(comptime path : str) -> [u8; N]`: a **reproducible**
   compile-time file embed into a byte array (Comptime §2.4).

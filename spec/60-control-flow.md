@@ -313,6 +313,30 @@ For a `match` over a **scalar**:
   range **patterns** of §5.4, so `..` does not change meaning between iteration and
   matching.
 
+**The element type of a range** (CF-13). A range `a..b` or `a..=b` iterated by `for` or by
+`comptime for` (Comptime §8.3) yields values of its **element type**, which is the **common type
+of its two bounds**:
+
+- **One bound is an integer literal or an integer constant expression** (Comptime §1.1) and the
+  other is not: the literal takes the other bound's type as its context (Declarations §3.4), and
+  its representability in that type is checked at compile time (Type System §9.1). So `for i in
+  0..n` with `n : usize` binds `i : usize`; `comptime for i in 0 .. N / 64` with `N : u64` binds
+  `i` as a comptime `u64`; `0 .. typeinfo(T).n` takes the type of `.n`, `usize` (Stdlib appendix
+  §4.1). `-1..n` with `n : usize` is a compile error.
+- **Both bounds are literals or constant expressions:** there is no special rule. Each takes the
+  documented default of Declarations §3.4, the target's native signed integer, which is the element
+  type: `for i in 0..3` binds `i` of the native signed type. The loop variable is a binding, not a
+  literal or constant expression, so Type System §6.4's literal exception does not cover it, in
+  `comptime for` either, and `for i in 0..3 { a[i] }` is ill-formed (OP-12). A loop that indexes
+  gives a bound its type: `for i in 0..usize(3)`.
+- **Both bounds have a type:** the types are the same, or one widens to the other implicitly (Type
+  System §4.2, §4.3), and the element type is the wider one. Otherwise — a signed and an unsigned
+  bound, a brand and another type, or two different types under `no_abstractions`, where nothing
+  converts implicitly — the range is **ill-formed**, a Semantic diagnostic located at the range.
+
+The bounds of a range index (`a[lo..hi]`) are governed by Type System §6.4 instead, and the
+endpoints of a range pattern by §5.4 (the scrutinee's type).
+
 Any loop may be **labeled** with `@label(name)` (§2.1) to be the target of
 `break name` / `continue name` from nested loops; its value (from `break name value`,
 §7.2) flows to the binding of the loop expression — the **label** and the **value
@@ -582,7 +606,9 @@ A conforming implementation MUST:
    its bindings scoped to the then-branch or loop body, rejecting an irrefutable `P` and a
    pattern condition combined with `and` / `or` / `not` (§4.1, §6; CF-12);
 5. support `loop` (+ `break value`), `while`, and `for` over the structural iterator
-   protocol; target unlabeled `break`/`continue` at the nearest loop, `break name` at
+   protocol, a range yielding the common type of its bounds, a literal bound taking the other
+   bound's type and two literal bounds the native signed default, and bounds with no common type
+   rejected (§6; CF-13); target unlabeled `break`/`continue` at the nearest loop, `break name` at
    a named loop or block, and `continue name` at a named **loop only** (rejecting
    `continue` to a non-loop labeled block); and permit `return` / `return expr` per
    the function's `out` (§6–§7);

@@ -785,7 +785,9 @@ index (`i8` … `i64`, `isize`) is **ill-formed**, a Semantic diagnostic located
 expression that suggests declaring the counter `: usize` (`mut i : usize = 0`). So `mut i := 0`,
 whose type is the native signed integer (Declarations §3.2), indexes nothing until it is annotated.
 A non-negative integer literal or constant expression is a well-formed index (it is not given the
-native signed default and refused); a negative constant (`a[-1]`) is a compile error, since no
+native signed default and refused), while a `for` or `comptime for` variable is a binding, of its
+range's element type (Control Flow §6; CF-13), so `for i in 0..3 { a[i] }` is ill-formed and `for i
+in 0..n { a[i] }` with `n : usize` is not; a negative constant (`a[-1]`) is a compile error, since no
 unsigned type represents it (§9.1); which of the five types a literal index takes is open
 (spec#249). (A `str`'s range index is open, spec#78.) The bounds check compares the unsigned value
 of the index, or of each range bound, with the base's length; on a target whose `usize` is narrower

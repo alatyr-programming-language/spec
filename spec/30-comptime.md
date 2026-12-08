@@ -673,6 +673,9 @@ over an enum (e.g. `typeinfo(T)`'s) is exhaustive on the same rule as a runtime 
 
 **Unrolling**: the body is emitted **once per element**, with `x` bound as a
 **comptime value**. The result is straight-line code with **no runtime loop**.
+Over a range, `x` is a comptime value of the range's element type, the common type of its bounds
+(Control Flow §6; CF-13): `comptime for i in 0 .. N / 64` with `N : u64` binds `i` as a `u64`, and
+`comptime for i in 0..3` as the native signed integer, which indexes nothing (OP-12).
 The collection may be a comptime-variadic's pack name — one of the two positions that name may
 take, the other being a forwarded pack (Functions §7.1; FN-14, FN-18).
 

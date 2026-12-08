@@ -49,6 +49,16 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — a range's element type is the common type of its bounds (Control Flow §6, §12 item 5;
+Comptime §8.3; Type System §6.4; Stdlib appendix §2.4; CF-13, OP-12; glossary; aspects-map).** A range
+`a..b` or `a..=b` iterated by `for` or `comptime for` yields the common type of its two bounds. A bound
+that is an integer literal or constant expression takes the other bound's type, its representability
+checked: `for i in 0..n` with `n : usize` binds `i : usize`, and `comptime for i in 0 .. N / 64` with
+`N : u64` binds a comptime `u64`. Two literal bounds take the native signed default, with no special
+rule, so `for i in 0..3 { a[i] }` is ill-formed under OP-12 and is written `for i in 0..usize(3)`. Two
+typed bounds have the same type or one widening implicitly to the other (Type System §4.2, §4.3);
+otherwise the range is a located Semantic diagnostic (spec#250; owner decision, 2026-12-08).
+
 **Normative — a short call whose trailing variadic could take the allocator's argument is
 ill-formed, and the allocator may be named beside positional arguments (Functions §5.3, §5.5, §10
 item 6; FN-19, FN-16, FN-17, FN-18; FN-5 and MEM-5 notes; glossary; aspects-map).** For a callee with one

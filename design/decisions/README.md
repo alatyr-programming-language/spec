@@ -39,7 +39,7 @@ resolve design forks. Terms are defined once in **`../glossary.md`**.
 | `functions-abi.md` | Functions, declarations, ABI | FN-1..19 |
 | `comptime.md` | Comptime, generics, protocols, introspection | CT-1..16 |
 | `operators.md` | Operators, indexing, member access, conversions | OP-1..13 |
-| `control-flow.md` | Control flow, labels, errors (`?`/`!`, Tryable) | CF-1..12 |
+| `control-flow.md` | Control flow, labels, errors (`?`/`!`, Tryable) | CF-1..13 |
 | `modules.md` | Modules, visibility, packages, paths | MOD-1..18 |
 | `codegen.md` | Codegen, lowering, optimization, backends, conventions | CG-1..19 |
 | `syntax.md` | Lexis, separators, declaration/expression grammar, `@` | SYN-1..12 |
