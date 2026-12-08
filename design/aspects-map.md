@@ -102,6 +102,8 @@ and **deferred (additive) growth**.
   a write into the element through it, `a[i].f = x`, is refused, OP-8; a `str` index is the built-in slice read
   plus the code-point-boundary check, a read-only place, so `ptr(s[0])` is well-formed, OP-9;
   a built-in element store `xs[i] = v` evaluates the base, the index, then `v`, then the bounds check, OP-10;
+  every store `place = rhs` evaluates the place first — its base, indices and dereferences, each index
+  check at its own site — then `rhs`, OP-13;
   `f32` / `f64` have no `%`, and `%` with a floating-point operand is ill-formed, OP-11;
   a built-in array/slice/`str` index, and each array/slice range bound, is of any unsigned integer type, a signed one
   ill-formed with a diagnostic suggesting `: usize`, OP-12).

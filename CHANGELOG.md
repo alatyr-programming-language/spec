@@ -49,6 +49,13 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — a store evaluates its place first, then its right-hand side (Memory §1.6; Type System
+§6.4; OP-13; aspects-map).** In `place = rhs` the place is evaluated first — its base, its indices and
+its dereferences, left to right, each index check at its own operation site (CG-13) — then `rhs`, then
+the store. So `deref(p()) = q()` runs `p()` before `q()`, and `xs[10].f = f()` traps before `f()`
+runs. A built-in element store `a[i] = v` keeps OP-10's order, its own bounds check after `v`
+(spec#165; owner decision, 2026-12-08).
+
 **Normative — pointer arithmetic counts bytes (Memory §4.5, §8 item 5; MEM-17; aspects-map).** Inside
 an `unchecked` grant, `p + n` and `p - n` with `p : ptr(T)` (or `ptr(mut T)`) and `n` of an unsigned
 integer type are the address `n` bytes past and before `p` — the machine add or subtract with `n`

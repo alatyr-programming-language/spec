@@ -105,9 +105,12 @@ Every expression is classified as either a **place-expression** or a
 The fundamental operations relating values and places are:
 
 - **Load** (place → value): reading a place in value context yields its value.
-- **Store** (value → place): assignment evaluates the right-hand value-expression
-  and writes it into the left-hand place-expression (for an array or slice element, the order
-  of the place, the value and the bounds check is Type System §6.4's).
+- **Store** (value → place): assignment `place = rhs` evaluates the left-hand place-expression
+  first — its base, its indices and its dereferences, left to right, each index check at its own
+  operation site (CG-13) — then the right-hand value-expression, and then writes the value into
+  the place (OP-13). So in `deref(p()) = q()` and `xs[i].f = f()`, `p()` runs before `q()` and `i`
+  is checked before `f()` runs. For an array or slice element the stored element's own bounds
+  check comes after the right-hand side, as part of the store (Type System §6.4; OP-10).
 - **Address-of** (place → address): yields the address of a memory-resident place
   (§4).
 - **Dereference** (address → place): yields the place that an address denotes

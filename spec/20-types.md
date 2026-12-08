@@ -802,7 +802,7 @@ the check is absent and the rest of the order stands. This is the order of a lib
 `a[i] = v` ≡ `index_set(a, i, v)`, whose arguments are evaluated left to right (Functions §5.4)
 before its check runs inside the call, so `xs[10] = f()` runs `f()` and then traps alike for an
 array, a slice and a `Vec`; and the base and the index are evaluated before the right-hand side, as
-Memory §1.6 evaluates a compound assignment's place. A compound assignment `a[i] ⊕= rhs` checks
+every store evaluates its place first (Memory §1.6; OP-13). A compound assignment `a[i] ⊕= rhs` checks
 before `rhs` (Memory §1.6; OP-10).
 
 Indexing **through a pointer** auto-derefs one level: when the base has type
