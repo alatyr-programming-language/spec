@@ -595,7 +595,8 @@ when a stem is not an identifier — `a-b.al`, `2d.al`, a stem spelled like a ke
 
 **Decision.** **Option 1**, the owner's choice (2026-11-25). A source file or directory that the scan maps
 to a module path segment MUST have a stem that is an identifier (Grammar §2.2) and is not a keyword or a
-reserved word (Grammar §2.3). Otherwise the package is ill-formed, with a diagnostic located by the
+reserved word (Grammar §2.3), a contextual keyword included (MOD-18). Otherwise the package is
+ill-formed, with a diagnostic located by the
 path and naming it and the reason (Tooling §5). The rule does not apply to the manifest file
 `package.al`, which lies outside `source_dir` (Manifest §3.8), nor to the root file of a manifest-less
 invocation, which is excluded from the scan (Tooling §4): a manifest-less root `hyphen-test.al` is
@@ -604,3 +605,31 @@ valid, and its stem names no module.
 **Rejected.**
 - *(3) A `-` → `_` mapping:* one more implicit rule.
 - *(2) A root-only module:* a second kind of module.
+
+### MOD-18. A contextual keyword is not a valid module stem — spec#199
+*provenance: refines MOD-17 (a scanned stem is an identifier that is not a keyword or a reserved
+  word); reads Grammar §2.3's contextual keywords (`in`, `out`, `scoped`, `is`; CF-12) · spec:
+  Modules §1, §11 item 1*
+
+**Question.** MOD-17 requires a scanned file or directory stem to be an identifier that is not a keyword
+or a reserved word. Grammar §2.3 makes `in`, `out`, `scoped` and (since CF-12) `is` contextual: keywords
+only in their own positions, ordinary identifiers elsewhere. Whether `in.al`, `out.al`, `scoped.al`,
+`is.al`, or directories of those names, are valid stems was not said; compiler PR #1944 (MOD-17
+conformance) refuses `out` and `scoped` as undecided (fixture
+`test/package/issue972_stem_contextual_reject/src/scoped.al`).
+
+**Decision (owner, 2026-12-08).** **No keyword is a stem, contextual ones included** (the brief's
+option 2): `in`, `out`, `scoped`, `is`, and any other word Grammar §2.3 lists as contextual, are not
+valid module file or directory stems, and such a package is ill-formed under MOD-17's diagnostic.
+
+**Why.** One rule with no position analysis. No real code is affected — at compiler and benchmarks
+`origin/main` (2026-12-08 brief), no file or directory in lib, test, src or benchmarks has such a stem
+apart from the refusal fixture. It is what the compiler does today for `out` and `scoped` (compiler
+PR #1944; `is` is not refused yet), and the refusal can be relaxed later without breaking programs
+(I10).
+
+**Rejected.** *A contextual keyword is a valid stem* (a module path segment is not one of the positions
+where these words are keywords) — it follows Grammar §2.3's general rule and frees names such as
+`out.al`, but a path segment can stand where `in` / `out` are directions (a parameter's type,
+`fn(in a : out::T)`), so the grammar would need a sentence saying the segment there is an identifier,
+and `in` is also listed among the keywords proper.

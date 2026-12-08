@@ -65,7 +65,9 @@ the invariant of valid UTF-8), a char `'a'` is a Unicode codepoint, and exact by
 spelled `\xNN` / `[u8; N]`. Text is split into `str` (fixed, base-prelude) and `String`
 (growing, alloc-tier), and length APIs carry **explicit units** (`.byte_len` O(1) /
 `.codepoint_count` / `.graphemes` O(n)) so that byte ≠ char is named in source rather than
-hidden behind an ambiguous "length". Comments are single-line only — `#` line, `##` doc —
+hidden behind an ambiguous "length". The slice length `len` / `.len` also applies to a `str`, as to
+any `[u8]`, and counts bytes, the unit its type declares (TYP-21); the unit-named forms are the
+additional spelling. Comments are single-line only — `#` line, `##` doc —
 with adjacent lines merging into one logical block and **no block-comment form**, keeping
 the lexer simple; a `##`-block immediately before a declaration is picked up as its
 documentation for tooling and the spec. Sources are UTF-8.

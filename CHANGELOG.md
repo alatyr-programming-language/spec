@@ -49,6 +49,20 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — a contextual keyword is not a valid module stem (Modules §1, §11 item 1; MOD-18,
+MOD-17; aspects-map).** A scanned source file or directory whose stem is a contextual keyword — `in`,
+`out`, `scoped`, `is`, or any other Grammar §2.3 lists as contextual — makes the package ill-formed,
+with MOD-17's located diagnostic, as a stem that is a keyword proper already does (spec#199; owner
+decision, 2026-12-08).
+
+**Normative — a `str` is a `[u8]` for every slice operation and for the fields `.ptr` / `.len` (Type
+System §7; Stdlib appendix §3.6; TYP-21, SYN-3; glossary; aspects-map).** `s.len` and `s.len()` are a `str`'s
+length in bytes, `s.ptr` a `ptr(u8)` to its first byte, and `first`, `last` and `iter` work over its
+bytes; `byte_len` stays. A `str`'s own rules stand (the scalar index's code-point-boundary check,
+OP-9); its range index `s[a..b]` is not defined by this and stays open, result type and checks
+(spec#78). SYN-3's explicit units now name `len` on a `str` as bytes (spec#174; owner decision,
+2026-12-08).
+
 **Normative — an integer constant expression's `/`, `%` and bitwise operators agree with the signed
 run-time operators (Comptime §1.1; CT-16, CT-14; aspects-map).** Over exact integers, `/` truncates
 toward zero, `%` takes the sign of the dividend, and `&`, `|`, `^` and `~` act on the two's complement

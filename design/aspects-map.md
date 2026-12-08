@@ -40,7 +40,7 @@ and **deferred (additive) growth**.
   protocol `alloc`, an `A : alloc`, or a concrete allocator type such as `Arena`, all elidable, a concrete
   one only with an elided argument of exactly its type (MEM-15; its `A` is inferred when it is elided,
   FN-17). Joint detailing is complete.
-- `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-20 (TYP-16, the
+- `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-21 (TYP-16, the
   literal default, is under aspect 5)
   (`bitsN` core + interpretations u/i/f,
   construction machinery, aggregates, layout control, value construction, `uint(N)` multiword unsigned
@@ -55,6 +55,8 @@ and **deferred (additive) growth**.
   variant is spelled `N` only, never `N()`, TYP-17; a named-component variant's payload is the anonymous
   struct of its fields, and a pattern binds named components and struct fields by name, any subset, TYP-18).
   A `bitcast` between a pointer and a floating-point type is ill-formed; it goes through `usize` (TYP-20).
+  A `str` is a `[u8]` for every slice operation but the open range index (spec#78) and for `.ptr` / `.len`,
+  so `s.len` counts bytes (TYP-21).
   `@require` is the explicit non-owning-underlying constructor gate with an ordinary ABI
   predicate call (TYP-12).
 - `[x]` **5. Declarations and bindings.** Unified form `name:type=value` (FN-1), scope/shadowing/order,
@@ -79,7 +81,8 @@ and **deferred (additive) growth**.
   applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11); `if e is P` /
   `while e is P` test one pattern, defined as a `match` (CF-12).
 - `[x]` **8. Modules / visibility / packages.** Single tree (files-by-path + `mod{}`; a scanned file or
-  directory stem must be an identifier, else the package is ill-formed, MOD-17), private+`pub`-chain
+  directory stem must be an identifier that is no keyword or reserved word, contextual keywords included,
+  else the package is ill-formed, MOD-17, MOD-18), private+`pub`-chain
   (down-tree privacy) with module scopes nested along the tree, so an ancestor's names are in scope
   unqualified in a descendant and a descendant's own binding shadows them (MOD-16),
   import/reexport = declaration `name := path` (`use` removed, MOD-4), dep local namespace names (MOD-14),
