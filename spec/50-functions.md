@@ -456,6 +456,18 @@ be given both positionally and by name. An elided allocator parameter takes no p
 which parameter a short call omits when it could be either the allocator or a defaulted
 one is §5.5.
 
+**A named allocator beside a variadic (FN-19).** When the callee has one allocator parameter
+`a` (§5.5) and a trailing variadic parameter (§7), and `a` is named at the call, `a` takes no
+position either: the positional arguments bind as in §5.5's elided reading — the *i*-th binds
+the *i*-th parameter that is neither `a` nor an inferable type-parameter (§5.5; FN-17), so they
+skip `a`, and the surplus goes to the variadic one. An inferable type-parameter takes no position
+and is inferred (Comptime §3.3): such a call has no type-writing binding (§5.5), so a call meant
+to write an inferable type-parameter is bound by its count like any other. With
+`render := fn(fmt : str, a : ptr(mut Arena), args : ...)`, `render("{}", x, a = ptr(mut ar))`
+binds `fmt = "{}"`, `a = ptr(mut ar)` and `args = (x)`. Every other named parameter keeps its
+position, and so does a named `a` of a callee with no variadic parameter: a positional argument
+that reaches it gives it twice, the error above.
+
 #### 5.4 Evaluation order
 
 Argument expressions are evaluated **left-to-right in the order written at the call
@@ -579,6 +591,11 @@ type-writing binding (FN-17, below) is not viable:
   diagnostic naming both candidates, `a` and that defaulted parameter. The caller writes the
   default explicitly to pass the allocator, or names the defaulted argument to take the
   allocator from the ambient.
+- If both are viable, bind differently, and the elided reading gives the trailing variadic
+  parameter (§7) more arguments than the written reading does — the variadic takes the
+  difference — the call is **ill-formed** (FN-19): a located Semantic diagnostic naming both
+  candidates, `a` and the variadic parameter. The caller names the allocator, beside the
+  positional arguments (§5.3), whether it passes another allocator or the ambient itself.
 
 ```
 dk := fn(ar : ptr(mut alloc), k : u64 = 7) -> u64 { k }
@@ -596,28 +613,48 @@ alloc::with(amb) {
 (the written one leaves `x` unbound) and `g(p, 5, 7)` only the written one, while `g(p, 5)`
 is ill-formed; `g(p, 5, 7)` or `g(ar = p, x = 5)` says the written intent and `g(p, k = 5)`
 the elided one. Where both readings are viable and differ otherwise — the written reading
-omits an `out`, or a variadic takes the difference — and for a callee with several allocator
-parameters, the binding is not settled here (spec#175); nor is the receiver call `recv.f(…)`
-(spec#176). A **forwarded pack** (§7.1; FN-18) is the callee's whole pack and takes no
-position, so it never takes the difference: the readings are formed over the arguments written
-before it. With `render := fn(fmt : str, a : ptr(mut Arena), args : ...)`, the forward
-`render(fmt, args)` binds `fmt` and elides `a` (both readings bind alike), and
-`render(fmt, ptr(mut ar), args)` has only the written reading. `render("{}", x)`, with the
-trailing argument written out, stays open (spec#175). Naming the allocator beside positional
-arguments, `dk(5, ar = p)`, gives `ar` twice and is §5.3's error.
+omits an `out` — and for a callee with several allocator parameters, the binding is not
+settled here (spec#175); nor is the receiver call `recv.f(…)` (spec#176). Naming the allocator
+beside positional arguments to a callee with no variadic parameter, `dk(5, ar = p)`, gives `ar`
+twice and is §5.3's error.
+
+With a trailing variadic, the written arguments decide by their count and names alone:
+
+```
+render := fn(fmt : str, a : ptr(mut Arena), args : ...) -> String { … }
+
+alloc::with(ar) {                           # ar : Arena
+  s := render("{}", x)                      # ill-formed: `a = x`, or `x` in the pack? (FN-19)
+  t := render("{}", ptr(mut ar), x)         # ill-formed: the same shape, one argument more
+  u := render("{}", x, a = ptr(mut ar))     # named: fmt = "{}", a = ptr(mut ar), args = (x)
+  v := render("done\n")                     # elided: fmt = "done\n", a = ptr(mut ar), args = ()
+}
+```
+
+`render("{}", x)` has the written reading `a = x`, `args = ()` and the elided reading
+`args = (x)`; `render("{}", ptr(mut ar), x)` has `a = ptr(mut ar)`, `args = (x)` and
+`args = (ptr(mut ar), x)`. The readings never look at the argument types, nor at the template's
+hole count, so the second call is the first one's shape. `render("done\n")` binds alike in both
+readings, with `a` elided. A **forwarded pack** (§7.1; FN-18) is the callee's whole pack and
+takes no position, so it never takes the difference: the readings are formed over the arguments
+written before it. The forward `render(fmt, args)` binds `fmt` and elides `a` (both readings
+bind alike), and `render(fmt, ptr(mut ar), args)` has only the written reading. A named
+allocator stands before the forwarded pack, `render(fmt, a = ptr(mut ar), args)`; after it,
+`render(fmt, args, a = ptr(mut ar))`, the pack is not last, which §7.1 refuses.
 
 **Comptime type-parameters in a short call (FN-17).** Whether a call writes a comptime
 type-parameter is decided by the callee's signature, never by the call. A non-inferable one is
 written in every call, at its position, and the allocator may still be elided beside it. An
 inferable one is never written in a call that elides `a`. A call may write the inferable
-type-parameters only together with `a`. Such a call has the callee's **type-writing binding**:
+type-parameters only together with `a`, written by position. Such a call has the callee's
+**type-writing binding**:
 the *i*-th positional argument binds the *i*-th parameter, every type-parameter included, as
 `max(u64, a, b)` does (Comptime §3.3). It is viable when it is viable in the sense above, binds
 every type-parameter, and binds `a` — `a` is never omitted from it. It is the call's binding when
-it is viable and neither reading is. Where an inferable type-parameter cannot be determined at a
-call, because every runtime parameter it occurs in is omitted (a default, an `out` by
-projection), the caller writes it through the type-writing binding, and so writes the allocator
-too.
+it is viable and neither reading is. A call that names `a` beside a trailing variadic has none
+(§5.3). Where an inferable type-parameter cannot be determined at a call, because every runtime
+parameter it occurs in is omitted (a default, an `out` by projection), the caller writes it
+through the type-writing binding, and so writes the allocator too.
 
 The library's container constructors take a concrete allocator, and their element type occurs
 only in the `->` result, so it is non-inferable:
@@ -1001,11 +1038,16 @@ A conforming implementation MUST:
    its position and is written, rejecting with a located Semantic diagnostic that names both
    parameters a call whose two viable readings differ in whether the allocator or a defaulted
    parameter is omitted — by the parameter list and the argument count and names alone, never
-   by the argument types or kinds or the ambient (§5.5; FN-16) — and, for a callee with an
-   inferable type-parameter, take its type-writing binding (positional arguments bound to the
-   parameters in order, every type-parameter and the allocator bound) when that binding is
-   viable and neither reading is, never eliding the allocator in it, and apply FN-16's rules
-   only when that binding is not viable — not settled are a call where it and a reading are
+   by the argument types or kinds or the ambient (§5.5; FN-16) — rejecting the same way, naming
+   the allocator and the variadic parameter, a call whose two viable readings differ in that the
+   elided one gives a trailing variadic parameter more arguments, and binding the positional
+   arguments of a call that names the allocator, to a callee with one allocator parameter and a
+   trailing variadic parameter, as the elided reading binds them, with no type-writing binding
+   and every other named parameter keeping its position (§5.3, §5.5; FN-19) — and, for a callee
+   with an inferable type-parameter, take its type-writing binding (positional arguments bound to
+   the parameters in order, every type-parameter and the allocator bound) when that binding is
+   viable and neither reading is, never eliding the allocator in it, and apply FN-16's and FN-19's
+   rules only when that binding is not viable — not settled are a call where it and a reading are
    both viable and a call that names a type-parameter (spec#206), and a callee that also has a
    comptime parameter that is not a type (spec#208) (§5.5; FN-17);
 7. treat an ABI as a comptime value, default it from the target, allow per-site
