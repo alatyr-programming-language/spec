@@ -614,7 +614,7 @@ A conforming implementation MUST:
 1. build **one** module tree from files-by-path and inline `mod { … }` modules, with
    an anonymous manifest-defined package root, resolved at compile time and erased
    (§1, §9), rejecting a scanned file or directory whose stem is not an identifier or is a
-   keyword, a contextual one included (§1);
+   keyword or a reserved word, a contextual keyword included (§1);
 2. treat `::` as compile-time namespace navigation and `.` as value member
    access / UFCS, keeping them distinct (§2);
 3. make declarations **private by default** (Alatyr namespace visibility, distinct

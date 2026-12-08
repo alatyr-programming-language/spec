@@ -494,15 +494,15 @@ ones, and gave `~` no meaning. What `-7 / 2`, `-8 & 255` and `~7` are was open; 
 was choosing an answer the spec had not given (compiler#1627, after PR #1612), and compiler#1536 left
 the same sub-cases at their current behaviour.
 
-**Decision (owner, 2026-12-08).** **Agree with the signed run-time operators** (the brief's option 1).
+**Decision (owner, 2026-12-08).** **Agree with the signed run-time operators**.
 Division truncates toward zero, `%` takes the dividend's sign, and `& | ^ ~` act on the two's
 complement of unbounded width (`~n = -n - 1`): `-7 / 2 = -3`, `-7 % 2 = -1`, `~7 = -8`,
 `-8 & 255 = 248`. CT-14's exactness and result check are unchanged, so `x : u8 = ~0` and `addr & ~7`
-at `usize` stay rejected (−1 and −8 do not fit), as under every reading the brief weighed.
+at `usize` stay rejected (−1 and −8 do not fit), as under every reading weighed.
 
 **Why.** A constant folded at compile time and the same expression on signed values at run time give
 one answer: no second arithmetic for the reader to learn (I1, I3), and the folder can be the run-time
-operator. No real code changes: at compiler and benchmarks `origin/main` (2026-12-08 brief), no
+operator. No real code changes: at compiler and benchmarks `origin/main` (2026-12-08), no
 constant expression in lib, src or benchmarks has a negative operand of these operators (the `~` and
 `& ~` uses are run-time ones, such as `(a | b) & ~s1` in `lib/base/u128.al:36`); the tests spell it
 only as backend wrong-value probes (`(0 - 65535) % 7`: 24 lines in 12 files and 11 in 8).

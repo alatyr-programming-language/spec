@@ -313,7 +313,7 @@ That declaration MUST be **root-level** so its symbol is unprefixed (Modules §6
 an exact `@export` of the name above; it is emitted and is the artifact's reachability root
 exactly as `entry`'s declaration is under `raw` (Modules §6.4). Declaring it in any other
 form — a result of a type other than `i32` among them — is a located **Semantic**
-diagnostic, as any form other than `fn()` / `fn() -> i32` is under `raw`. The wide
+diagnostic, as any form other than `fn()` / `fn() -> i32` is under `raw` (TOOL-31). The wide
 (`w`-prefixed) CRT entry forms are **additive** (FND-6): v1 fixes the narrow ones.
 
 ---
@@ -598,7 +598,8 @@ A conforming implementation MUST:
    rejecting on that declaration any other selector, or none where `@abi(entry)` is not
    applicable and the default selector is not `naked` (TOOL-31); emitting the recorded entry state
    as the documented `alatyr_entry_state` static only when `args`/`env` are reachable; and
-   supporting the `startup = libc` start-up-called function per the §3.3 table — and
+   supporting the `startup = libc` start-up-called function per the §3.3 table, rejecting that
+   function declared in any other form (TOOL-31) — and
    `@abi(value)` per-site selection (Functions §6.2);
 4. implement **`@abi(syscall)`** per the OS/arch table of §5 where §5 defines one for the
    target (`Os.android` uses the Linux rows), rejecting it with a located diagnostic where it

@@ -1179,7 +1179,8 @@ A conforming implementation MUST:
    definite assignment — at compile time (§3);
 5. represent pointers as non-null `ptr(T)`/`ptr(mut T)`, represent absence
    as a niche-`0` `Option(ptr(T))`, enforce monotonic permissions, and confine
-   pointer arithmetic (a byte offset, §4.5), integer↔pointer in either direction (including a
+   pointer arithmetic (a byte offset by an unsigned `n`, §4.5; a signed `n`, `n + p` and
+   `p - q` ill-formed, MEM-17), integer↔pointer in either direction (including a
    pointer read out as `usize`), and a pointer meeting an integer at a comparison
    (§4, §4.5) to an `unchecked` grant / assembly;
 6. guarantee temporal safety in checked code via the §5 mechanisms (statically for

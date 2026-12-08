@@ -344,7 +344,7 @@ compiler was inconsistent (at `3239c2e6`, `deref(pl(…)) = rv()` ran `rv` first
 ran `ix` first), and the shared IR's store builds (compiler#1992: 63 `src/` functions at `stmt
 DerefAssign`, 31 at `stmt IndexAssign`) and compiler#2049 needed one order.
 
-**Decision (owner, 2026-12-08).** **The place first, then the right-hand side** (the brief's option 1).
+**Decision (owner, 2026-12-08).** **The place first, then the right-hand side**.
 The place is evaluated first — its base, its indices and its dereferences, each index check at its own
 site (CG-13) — then the right-hand side, then the store. This is OP-10's element-store order and the
 order of `⊕=` (Memory §1.6): for a built-in element, the stored element's own check stays part of the
