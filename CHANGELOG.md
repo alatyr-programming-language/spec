@@ -49,6 +49,12 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — `bitcast` between a pointer and a floating-point type is ill-formed (Type System §4.4,
+§12 item 5; TYP-20; aspects-map).** `bitcast(f64, p)` with `p` a pointer and `bitcast(ptr(T), x)` with
+`x : f32` or `f64` are located compile errors, at equal width and inside an `unchecked` grant too. The
+crossing is written in two steps through `usize`: `bitcast(f64, unchecked bitcast(usize, p))` on a
+64-bit target (spec#169; owner decision, 2026-12-08).
+
 **Normative — a store evaluates its place first, then its right-hand side (Memory §1.6; Type System
 §6.4; OP-13; aspects-map).** In `place = rhs` the place is evaluated first — its base, its indices and
 its dereferences, left to right, each index check at its own operation site (CG-13) — then `rhs`, then

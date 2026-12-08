@@ -40,7 +40,7 @@ and **deferred (additive) growth**.
   protocol `alloc`, an `A : alloc`, or a concrete allocator type such as `Arena`, all elidable, a concrete
   one only with an elided argument of exactly its type (MEM-15; its `A` is inferred when it is elided,
   FN-17). Joint detailing is complete.
-- `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-19 (TYP-16, the
+- `[x]` **4. Type system.** Foundations TYP-1–CT-2; detailing TYP-2–TYP-15, TYP-17–TYP-20 (TYP-16, the
   literal default, is under aspect 5)
   (`bitsN` core + interpretations u/i/f,
   construction machinery, aggregates, layout control, value construction, `uint(N)` multiword unsigned
@@ -54,6 +54,7 @@ and **deferred (additive) growth**.
   components may take the struct field form, constructed by name with defaults omittable, and a nullary
   variant is spelled `N` only, never `N()`, TYP-17; a named-component variant's payload is the anonymous
   struct of its fields, and a pattern binds named components and struct fields by name, any subset, TYP-18).
+  A `bitcast` between a pointer and a floating-point type is ill-formed; it goes through `usize` (TYP-20).
   `@require` is the explicit non-owning-underlying constructor gate with an ordinary ABI
   predicate call (TYP-12).
 - `[x]` **5. Declarations and bindings.** Unified form `name:type=value` (FN-1), scope/shadowing/order,
