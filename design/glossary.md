@@ -377,10 +377,11 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
 
 - **Inferable / non-inferable type-parameter** — of a callee with an allocator parameter: a comptime
   type-parameter that occurs in the type of at least one runtime parameter is **inferable** (never
-  written in FN-16's readings, takes no position, inferred, Comptime §3.3); one that occurs in no
-  runtime parameter's type (e.g. only in the `->` result) is **non-inferable** (written in every call,
-  at its position). A call that writes the allocator may also write the inferable ones, through the
-  **type-writing binding**. Functions §5.5; FN-17.
+  written in FN-16's readings or beside the named allocator of a variadic callee (FN-19), takes no
+  position, inferred, Comptime §3.3); one that occurs in no runtime parameter's type (e.g. only in
+  the `->` result) is **non-inferable** (written in every call, at its position). A call that writes
+  the allocator by position may also write the inferable ones, through the **type-writing binding**.
+  Functions §5.5; FN-17.
 
 - **Handle / index** — a key value (a number) into an arena; not a pointer, hence without the lifetime problem;
   validity is checked on access against the owning arena. For long-lived links (graphs and the like). v1

@@ -178,7 +178,9 @@ it. Temporary memory is therefore explicit — a local arena, `defer close(a)`, 
 ambient place, so `alloc::with(a) { close(a) ; f() }` is a linearity error, as the written
 `f(ptr(mut a))` after `close(a)` is.
 An elided allocator takes no position among the arguments; a short call that could omit either
-it or a defaulted parameter is ill-formed (FN-16).
+it or a defaulted parameter is ill-formed (FN-16), and so is one whose trailing variadic could take
+its argument; there the allocator is named instead, and a named one takes no position either
+(FN-19).
 
 **Rejected.** A fresh temporary allocator with **no closer** (the former "create-fresh
 default"): linearity cannot hold for an owning `Arena` that nothing consumes. *Rejected (for

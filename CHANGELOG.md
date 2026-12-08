@@ -49,6 +49,19 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — a short call whose trailing variadic could take the allocator's argument is
+ill-formed, and the allocator may be named beside positional arguments (Functions §5.3, §5.5, §10
+item 6; FN-19, FN-16, FN-18; FN-5 and MEM-5 notes; glossary; aspects-map).** For a callee with one
+allocator parameter and a trailing variadic, such as `fmt : str, a : ptr(mut Arena), args : ...`, a
+call whose written and elided readings are both viable and differ in that the elided one gives the
+variadic more arguments — `f("{}", x)`, and equally `f("{}", ptr(mut ar), x)` — is a located
+Semantic diagnostic naming the allocator and the variadic parameter. When such a callee's allocator
+is named at the call it takes no position: `f("{}", x, a = ptr(mut ar))` binds `a` by name and `x`
+to the pack. Other named parameters, and a named allocator of a callee with no variadic, keep their
+position. A forwarded pack is unchanged. Rejected: the elided or the written reading winning;
+refusing only an empty written pack; an explicit allocator only through a forwarding wrapper.
+spec#175 items 1 and 3 stay open. (Owner decisions, 2026-12-08; spec#175 item 2.)
+
 **Normative — `str_at` takes its address as `ptr(u8)` (Stdlib appendix §3.6; Memory §4.5, §8 item 5;
 STD-14, MEM-17, CG-7; aspects-map).** The signature is `str_at(in p : ptr(u8), in n : usize) -> str`,
 replacing the `usize` address, with no second overload (FN-7); a call passing an integer address is

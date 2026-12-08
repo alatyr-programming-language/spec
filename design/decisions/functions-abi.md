@@ -115,8 +115,10 @@ arguments reuse existing mechanisms** — `in`-parameter defaults are visible in
 label mechanism as struct construction, giving order-independence that combines with
 defaults; and argument expressions **evaluate left-to-right in call-site source order** so
 that named→positional reordering affects binding, not evaluation (nothing hidden); a short
-call that could omit either an elided allocator or a defaulted parameter is refused (FN-16), and the
-callee's signature decides which comptime type-parameters a call writes (FN-17). **(4)
+call that could omit either an elided allocator or a defaulted parameter is refused (FN-16), so is
+one whose trailing variadic could take the allocator's argument, where the allocator is named
+instead (FN-19), and the callee's signature decides which comptime type-parameters a call writes
+(FN-17). **(4)
 Variadics** are a single trailing-rest parameter, with the comptime-variadic (`args : ...`,
 a monomorphized heterogeneous comptime tuple) as the main form, a typed rest (`args : ...T`)
 for the homogeneous runtime-slice case, and the C-variadic reserved for FFI under an
@@ -636,10 +638,10 @@ breaking a program, because every call either would give a meaning to is ill-for
   convention, `f(a, …)` the fully explicit form — could never be elided while any later parameter
   has a default.
 
-**Not settled here.** Readings that differ in an `out` or through a variadic, a callee with several
-allocator parameters (spec#175), and the receiver call `recv.f(…)` (spec#176). How the readings
-extend to a callee with a comptime type-parameter is FN-17 (spec#201); which parameter types are
-allocator parameters is MEM-15 (spec#177).
+**Not settled here.** Readings that differ in an `out`, a callee with several allocator parameters
+(spec#175), and the receiver call `recv.f(…)` (spec#176). Readings that differ through a trailing
+variadic are FN-19. How the readings extend to a callee with a comptime type-parameter is FN-17
+(spec#201); which parameter types are allocator parameters is MEM-15 (spec#177).
 
 ### FN-17. The callee's signature decides which type-parameters a short call writes — spec#201
 *provenance: extends FN-16 (whose readings were scoped to a callee with no comptime type-parameter)
@@ -681,7 +683,8 @@ order, every type-parameter and `a` included — `push(u64, ptr(mut a), ptr(mut 
 `map(u64, u64, ptr(mut ar), s, f)`. It is viable when it meets a reading's viability test, binds
 every type-parameter and binds `a`; it is the call's binding when it is viable and neither reading is,
 and FN-16's rules choose when it is not viable. `push(u64, ptr(mut v), 5)` has the written reading
-only, which binds `ar = u64`, so the call is ill-formed.
+only, which binds `ar = u64`, so the call is ill-formed. A call that names `a` beside a trailing
+variadic has no type-writing binding (FN-19).
 
 **Why.** The library is written this way. Every container constructor in the compiler's
 `lib/alloc/` and `lib/std/channel.al` has the shape `fn(T : type, a : ptr(mut Arena), cap : usize)
@@ -778,8 +781,8 @@ variadic could take. FN-16's readings are formed over the arguments written befo
 `format(fmt, args)` to `alloc::fmt::format(fmt : str, a : ptr(mut Arena), args : ...)` binds `fmt`
 and elides `a` (both readings bind alike). `format(fmt, ptr(mut ar), args)` has only the written
 reading, since the elided one leaves `ptr(mut ar)` with no fixed parameter to bind. For trailing
-arguments written out, `format("{}", x)`, item 2 **stays open** under spec#175, and the compiler
-refuses that shape with a located diagnostic.
+arguments written out, `format("{}", x)`, item 2 is FN-19: the call is ill-formed, and the
+allocator is passed by name.
 
 **Why.** A wrapper that adds context to `print` or builds on `format` is the commonest variadic
 program, and under FN-14 it had to duplicate the callee's walk. The compiler's own `std::fmt::print`
@@ -813,3 +816,104 @@ depend on the pack's length per instantiation, and it would reopen spec#175 item
 forward.
 
 **Supersedes FN-14 in part.** FN-14's rule stands except for the one position above.
+
+### FN-19. A variadic that could take the allocator's argument makes a short call ill-formed; the allocator is named — spec#175
+*provenance: refines FN-16, which left readings that differ through a variadic open, and FN-5's
+  named arguments (Functions §5.3's binding of a named argument), for a callee with one allocator
+  parameter and a trailing variadic parameter; reads FN-18, which settled the forwarded pack
+  · spec: Functions §5.3, §5.5, §10 item 6 · owner decisions 2026-12-08, spec#175 item 2 (the
+  refusal, then the named allocator)*
+
+**Question.** `alloc::fmt::format := fn(fmt : str, a : ptr(mut Arena), args : ...)` has an
+allocator parameter (MEM-15) and a trailing comptime-variadic. Inside `alloc::with(ar)`, the call
+`format("{}", x)` fits FN-16's written reading (`a = x`, `args = ()`) and its elided reading
+(`a` from the ambient, `args = (x)`). Which binds, or is the call ill-formed? The compiler accepted
+the call at `check` and failed at link (compiler#1980).
+
+**Options.**
+- **1.** Ill-formed when both readings are viable and bind differently, as FN-16 does for a
+  defaulted parameter.
+- **2.** The elided reading wins: every trailing argument goes to the pack.
+- **3.** The written reading wins.
+
+Recording option 1 showed that it removed both explicit forms it listed. The readings never look
+at the argument types, so `format("{}", ptr(mut ar), x)` (`a = ptr(mut ar)`, `args = (x)`, or
+`args = (ptr(mut ar), x)`) is the same ambiguous shape. And §5.3 bound positional arguments before
+named ones, so in `format("{}", x, a = ptr(mut ar))` the `x` took `a`'s position and `a` was given
+twice. The allocator could then be passed only through a forwarding wrapper (FN-18). The ways out
+were: **A**, let the allocator be named beside positional arguments; **B**, refuse only when the
+written reading gives the pack nothing, and let the written reading bind otherwise; **C**, accept
+the forwarding wrapper as the only route.
+
+**Decision (owner, 2026-12-08).** **Option 1, with A.**
+- *The refusal.* A short call to a callee with one allocator parameter `a` and a trailing variadic
+  parameter, whose two readings are both viable, bind differently and differ in that the elided
+  reading gives the variadic parameter more arguments than the written one — the variadic takes the
+  difference — is ill-formed, with a located Semantic diagnostic naming `a` and the variadic
+  parameter.
+- *The named allocator.* When such a callee's `a` is named at the call, it takes no position: the
+  positional arguments skip `a`, fill the parameters before the variadic one in declaration order,
+  and the surplus goes to the variadic one. `format("{}", x, a = ptr(mut ar))` binds `fmt = "{}"`,
+  `a = ptr(mut ar)`, `args = (x)`.
+
+**Derived (not the owner's wording).**
+- *"Takes the difference", exactly.* The elided reading has one parameter fewer to fill. When the
+  positional arguments fill every parameter before the variadic one in the written reading, they
+  fill all of those but `a` in the elided reading with one argument left over, so the variadic gets
+  exactly one argument more there. When they do not, neither reading gives it any, and the readings
+  differ, if at all, in a parameter the written reading leaves unbound: a default (FN-16's refusal)
+  or an `out` (spec#175 item 1, not settled here).
+- *Only `a` skips, and only beside a variadic.* Every other named parameter keeps its position, and
+  so does a named allocator of a callee with no variadic parameter: `dk(5, ar = p)` stays §5.3's
+  error, and there the allocator is written positionally (`dk(p, 5)`). A skip for every named
+  parameter would reach FN-16's elided reading too: `f(p, k = 3)` to
+  `fn(a : ptr(mut alloc), k : u64, rest : ...)` has today only the written reading (the elided one
+  binds `k` twice); with that skip, the elided reading would put `p` in the pack, and a well-formed
+  call would become ill-formed (I10).
+- *What decides.* The parameter list and the count and names of the arguments, as in FN-16: never
+  the argument types, the ambient, or the template's hole count. `format("{}", x)` is refused even
+  though its written reading would also fail the hole count.
+- *Type-parameters beside a named `a`.* The positional arguments bind as in FN-16's elided reading:
+  the *i*-th binds the *i*-th parameter that is neither `a` nor an inferable type-parameter (FN-17).
+  An inferable one takes no position and is inferred; a non-inferable one is written at its
+  position, as in every call. Such a call has no type-writing binding (FN-17), so a call meant to
+  write an inferable one beside a named `a`, `h(u64, 5, a = p)` to
+  `h := fn(T : type, x : T, a : ptr(mut alloc), args : ...)`, is bound by its count like any other:
+  `x = u64`, `args = (5)`, ill-formed on `x`'s type. Whether it gets a binding of its own joins
+  spec#206's question, as for FN-17's partly written type-parameters.
+- *A forwarded pack* is unchanged (FN-18): it takes no position, so neither reading gives the
+  variadic parameter a written argument and the refusal never applies to `format(fmt, args)` or
+  `format(fmt, ptr(mut ar), args)`. A named allocator stands before the forwarded pack,
+  `format(fmt, a = ptr(mut ar), args)`, since nothing may follow the pack (Functions §7.1).
+
+**Why.** No guess (I1, I3, FND-3): the call does not say whether its first trailing argument is the
+allocator or the pack's first element, so a reader cannot tell and two implementations would
+differ. It is FN-16's rule, so every call whose two readings both fit and differ gets one answer.
+A refusal can be relaxed later, to option 2 say, without breaking a program (I10). The named form
+keeps the explicit allocator expressible (I1, CG-11): without it, a callee such as `format` could
+take an explicit allocator with trailing arguments only through a wrapper. Naming is the existing
+§5.2 mechanism, so nothing new is introduced (PRIN-1); the extension is the one position a named
+`a` no longer takes. The cost, accepted: inside `alloc::with`, the short `format("{}", x)` is not
+available; the call names the ambient, `a = ptr(mut ar)`.
+
+**Real code under the decision.** No `format(` call with trailing arguments exists in the
+compiler's `lib/`, `test/` or `src/`, or in `benchmarks/` (`origin/main`, 2026-12-08); the forward
+in `lib/std/fmt.al` (FN-18) is unaffected. One library doc comment writes the form this decision
+refuses:
+```alatyr
+## `s := format("x = {}, y = {}\n", ar, x, y)` …               # lib/alloc/fmt.al:161: ill-formed, both readings fit
+## `s := format("x = {}, y = {}\n", x, y, a = ptr(mut ar))` …  # the named form
+```
+
+**Rejected.**
+- *2 — elided wins.* `format("{}", ptr(mut ar), x)` would put the allocator into the pack, and it
+  treats a variadic differently from FN-16's defaulted case. It stays open as a later relaxation.
+- *3 — written wins.* `format("{}", x)` would make `x` the allocator, so a variadic callee could
+  never have its allocator elided once it had trailing arguments.
+- *B — refuse only an empty written pack.* `format("{} {}", x, y)` would bind `a = x` and fail on
+  its type, so the meaning would depend on the count of trailing arguments.
+- *C — only through a forwarding wrapper.* The explicit form would need a wrapper function, against
+  I1 and CG-11.
+
+**Not settled here.** spec#175 items 1 (readings that differ in an `out` by projection) and 3 (a
+callee with several allocator parameters), and the receiver call `recv.f(…)` (spec#176).

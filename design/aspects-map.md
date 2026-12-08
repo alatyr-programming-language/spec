@@ -73,9 +73,11 @@ and **deferred (additive) growth**.
   untemplated call, FN-13/STD-5; a comptime-variadic's pack name is not a value, only a `comptime for`
   collection, FN-14, or forwarded whole as the trailing argument to a comptime-variadic, a template
   parameter forwarded beside it counting as its call's literal, FN-18; a short call that could omit
-  either an elided allocator or a defaulted parameter is ill-formed, FN-16; the callee's signature decides which comptime type-parameters a short call
+  either an elided allocator or a defaulted parameter is ill-formed, FN-16, and so is one whose
+  trailing variadic could take the allocator's argument, the allocator being named beside the
+  positional arguments instead, FN-19; the callee's signature decides which comptime type-parameters a short call
   writes — one only the `->` result mentions is written in every call, one a runtime parameter's
-  type mentions is inferred, and written only together with the allocator, FN-17).
+  type mentions is inferred, and written only together with the allocator, by position, FN-17).
 - `[x]` **7. Control flow.** Raw asm (labels/jumps) + structured (if/match/loop/while/for/
   break/return) in a single language (CF-1/FND-9); match exhaustive; safety via MEM-2/TYP-8; `for x in e`
   applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11); `if e is P` /
