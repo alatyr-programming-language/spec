@@ -378,7 +378,7 @@ is. The shared IR builds `p + n` only for a one-byte pointee, where both units a
 the rest; 66 compiler `src/` functions stopped there (compiler#1992 census at `d205e80b`), and the
 checker typed `p + n` as an integer (compiler#529).
 
-**Decision (owner, 2026-12-08).** **Bytes** (the brief's option 1). `p + n` and `p - n` are the address
+**Decision (owner, 2026-12-08).** **Bytes**. `p + n` and `p - n` are the address
 `n` bytes past or before `p`, with the ISA's wrap. `n` is an unsigned integer, widened to the address
 width. The result is `ptr(T)` with `p`'s permission. `n + p` and `p - q` are not part of the
 operation: a distance is `bitcast(usize, p) - bitcast(usize, q)`.
@@ -395,7 +395,7 @@ tests), and a wider step already writes its scale and bitcasts (29 `src/` sites 
 build as a byte offset for any pointee. The element step stays expressible as `p + i * T.size()`
 (I1, CG-11).
 
-**Consequence for the byte views (not in the brief).** With `p + n : ptr(T)`, `str_at(src + p, n)`
+**Consequence for the byte views.** With `p + n : ptr(T)`, `str_at(src + p, n)`
 passes a pointer, so `str_at` takes its address as `ptr(u8)` and the byte views stay as written
 (STD-14, spec#265).
 
