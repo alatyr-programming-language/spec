@@ -89,7 +89,8 @@ and **deferred (additive) growth**.
 - `[x]` **9. Comptime and generics.** Boundary (CT-7; a constant expression — literals
   combined by the built-in scalar operators, `-16`, `0 - 1` — is comptime by its form, CT-13; an integer one is
   computed exactly and its result checked like a literal, `-1 : u8` rejected and `-128 : i8` accepted, `unchecked`
-  changing nothing, a floating-point one per operation in its IEEE format, CT-14; open: spec#86, #87, #88, #91), generics (CT-3; a variant constructor written through an unapplied type-function, `Option.None`, takes its type arguments from the slot it fills, CT-15), constraint-predicates (CT-4),
+  changing nothing, a floating-point one per operation in its IEEE format, CT-14; its `/`, `%` and `& | ^ ~` give the signed
+  run-time operators' answers, `-7 / 2` = −3, `~7` = −8, CT-16; open: spec#86, #87, #88), generics (CT-3; a variant constructor written through an unapplied type-function, `Option.None`, takes its type arguments from the slot it fills, CT-15), constraint-predicates (CT-4),
   comptime execution (CT-8), introspection (CT-6; every `TypeInfo` case carries `owning`, whether `T` is owning, STD-12) + comptime field projection `a.(f)` (TYP-9) + comptime
   variant matching `T.(v)` (CT-9 — together making the v1 structural derives ordinary library code over
   `typeinfo` for **every** type, struct/array/enum, with no comparison built into the compiler's checker or

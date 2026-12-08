@@ -49,6 +49,13 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — an integer constant expression's `/`, `%` and bitwise operators agree with the signed
+run-time operators (Comptime §1.1; CT-16, CT-14; aspects-map).** Over exact integers, `/` truncates
+toward zero, `%` takes the sign of the dividend, and `&`, `|`, `^` and `~` act on the two's complement
+of unbounded width: `-7 / 2` is −3, `-7 % 2` is −1, `~7` is −8, `-8 & 255` is 248. The result is still
+checked against the context type, so `x : u8 = ~0` stays rejected (spec#91; owner decision,
+2026-12-08).
+
 **Normative — `bitcast` between a pointer and a floating-point type is ill-formed (Type System §4.4,
 §12 item 5; TYP-20; aspects-map).** `bitcast(f64, p)` with `p` a pointer and `bitcast(ptr(T), x)` with
 `x : f32` or `f64` are located compile errors, at equal width and inside an `unchecked` grant too. The
