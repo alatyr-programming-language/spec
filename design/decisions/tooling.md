@@ -1257,11 +1257,10 @@ operators it would break after; with this entry no layout breaks there.
 
 ### TOOL-31. The entry declaration is `@abi(entry)` without writing it, and `entry` defaults to `"main"`
 *provenance: amends TOOL-12 (the `"_start"` default; its rejected "default `main`" is superseded) and
-FN-12 (the selector was opt-in only; its `fn() -> i32` result is widened to any integer type);
-closes the gap of an entry declaration with neither `@abi(entry)` nor `@abi(naked)`; restates the
-default in TOOL-3, TOOL-7 and TOOL-14 · spec: ABI appendix §3.1, §3.3, §7 item 3; Manifest appendix
-§3.1, §3.2, §3.7; Tooling §2.2, §4, §4.1, §7 items 5 and 7; Functions §6.4, §10 item 7 · owner
-decision 2026-12-02, after the decision audit; result type refined by the owner, 2026-12-08*
+FN-12 (the selector was opt-in only); closes the gap of an entry declaration with neither `@abi(entry)`
+nor `@abi(naked)`; restates the default in TOOL-3, TOOL-7 and TOOL-14 · spec: ABI appendix §3.3, §7
+item 3; Manifest appendix §3.1, §3.2, §3.7; Tooling §2.2, §4, §4.1, §7 items 5 and 7; Functions §6.4,
+§10 item 7 · owner decision 2026-12-02, after the decision audit*
 
 **Question.** Under the default `startup = raw` the process starts in the declaration `Target.entry`
 names, default `"_start"`. A program got the per-target prologue — `args`/`env`, the body's result as
@@ -1281,18 +1280,6 @@ a diagnostic: on that declaration, a selector that is neither `entry` (written o
 convention, or no `@abi` at all where `@abi(entry)` does not apply (`Machine.Bare`,
 `no_abstractions`). `Container.com` needs nothing new: its default selector is already `naked`.
 
-**The result (owner, 2026-12-08).** Under `startup = raw` the entry's declared form is `fn()` or
-`fn() -> R` with `R` **any integer type** — `u8` … `u64`, `usize`, `i8` … `i64`, `isize`; not the
-multiword `u128` and not a brand. The terminate step passes the result to the process exit as an
-`i32`: a type whose range lies within `i32`'s is passed unchanged with no check emitted, and a wider
-one is converted by value, **checked** like a narrowing (Type System §4.2), so an out-of-range value
-traps. The conversion sits in the emitted prologue, outside every lexical `unchecked` scope (CG-6,
-CG-7), so it is always checked.
-`fn()` exits with `0`. Under `startup = libc` nothing changes: the program supplies `main` (or
-`WinMain`) in the exact C form of the table, and a result of any other type there is a located
-Semantic diagnostic. `Machine.Bare`, `no_abstractions` and `Container.com` are unaffected; their
-entry is `naked`.
-
 **Why.** The prologue is a declared, documented per-target fact (ABI appendix §3.3), and the
 declaration it applies to is named in the manifest the package carries, so omitting the selector
 hides nothing (PRIN-3/PRIN-4, I3 via CG-11); the explicit `@abi(entry)` stays expressible. The
@@ -1302,18 +1289,7 @@ prologue the platform does. The name is also the one `startup = libc` requires, 
 `main := fn() -> i32` serves both modes. On `Machine.Bare` no generic prologue is correct, so the
 compiler does not guess a frame there: it asks for `@abi(naked)`.
 
-The result is any integer type because real code writes it so: on compiler `0b468821`, of the files
-under `test/` matching `^main := fn\(\) -> <T>\b` (`rg -l`), 2538 have `u64`, 53 `i64`, 34 `u8`, 14
-`usize` and only 2 `i32`. Held to `fn() -> i32`, all but those 2 were ill-formed, against this
-entry's own reason that the common program is written as code already is. The narrowing is the
-explicit `T(v)` conversion the language already has, placed in the documented prologue and checked
-like any other, so it hides nothing (I3, I11). Under `libc` the C start-up is the contract and the
-program supplies the C function itself, so no conversion is added there.
-
-**Rejected.** *Result `i32` only* (the 1.14.0 text) — about 2600 fixtures rewritten with `i32(…)`
-at every `return`, for no safety the checked narrowing does not give. *Any integer result also under
-`libc`, through a compiler-made wrapper* — code the author did not write, in a mode whose contract is
-the C one. *Keep `@abi(entry)` opt-in* — the unmarked entry stays the common, broken case, and
+**Rejected.** *Keep `@abi(entry)` opt-in* — the unmarked entry stays the common, broken case, and
 the explicit form is noise on every program. *Implicitly `naked` where `entry` does not apply* — an
 entry written as an ordinary function would silently lose its frame; a diagnostic is the honest
 answer. *Keep `"_start"` as the default* — it is a linker convention, not a name the program's
