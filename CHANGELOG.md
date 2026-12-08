@@ -136,6 +136,18 @@ constant expression and in run-time code, in checked code and inside `unchecked`
 rejected rather than given the `fmod` or the IEEE-754 `remainder` meaning. A float remainder, if one
 is ever wanted, is a named library function; v1 has none (spec#240; owner decision, 2026-12-04).
 
+**Normative — `fmt` always wraps a member chain with a comment inside it (Tooling §4.3.3, §4.3.4;
+TOOL-33, TOOL-29, TOOL-25, TOOL-26).** Nothing said what `fmt` does with a member chain broken per
+link in the source, with a trailing comment on one link, when the joined chain would fit: keep it
+broken, break it only at the comment, or join it and move the comment. A member chain with a comment
+between its first and last token is now always multi-line, in TOOL-29's wrapped form whatever the
+width, each comment trailing the line of the receiver or link it trailed; so it also wraps a list or
+chain that holds it. Comments are line-only, so such a chain was never one line; this fixes where it
+breaks. A comment after the chain's last token is not counted in its width, and the width test alone
+joins or wraps the chain. Whether a comment-only line between links lets a chain continue stays with
+Grammar §2.6 (spec#178). Rejected: breaking only at the comment; joining the chain and moving the
+comment. Settled under the standing delegation for formatter-layout gaps. (spec#196.)
+
 **Normative — `fmt` always wraps a value-position `comptime if` and a `comptime match` (Tooling
 §4.3.3, §4.3.4; TOOL-32, TOOL-23, TOOL-24, TOOL-25).** The one-line form of a value-`if` and a
 `match` whose branches are single expressions (TOOL-23, TOOL-24) did not say whether it covered the
