@@ -320,8 +320,8 @@ its **element type**, which is the **common type of its two bounds**:
 - **One bound is an integer literal or an integer constant expression** (Comptime §1.1) and the
   other is not: the literal takes the other bound's type as its context (Declarations §3.4), and its
   representability in that type is checked at compile time (Type System §9.1). So `for i in 0..n`
-  with `n : usize` binds `i : usize`; `comptime for i in 0 .. N / 64` with `comptime N : u64` binds
-  `i` as a comptime `u64`; `0 .. typeinfo(T).n` takes the type of `.n`, `usize` (Stdlib appendix
+  with `n : usize` binds `i : usize`; `comptime for i in 0..N / 64` with `comptime N : u64` binds
+  `i` as a comptime `u64`; `0..typeinfo(T).n` takes the type of `.n`, `usize` (Stdlib appendix
   §4.1). `-1..n` with `n : usize` is a compile error.
 - **Both bounds are integer literals or integer constant expressions:** there is no special rule.
   Each takes the documented default of Declarations §3.4, the target's native signed integer, which

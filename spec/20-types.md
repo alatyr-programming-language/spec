@@ -1357,7 +1357,7 @@ A conforming implementation MUST:
    conversion (§4.6) — make only **widen** implicit (and nothing implicit under
    `no_abstractions`), and keep `T(value)` (value conversion) and `bitcast` (equal-width
    bit reinterpretation, never between a pointer and a floating-point type) as distinct
-   operations (§4.2–4.4);
+   operations (§4.2–4.4; TYP-20);
 6. build all types from the five layout primitives of §5.1 and provide no layout
    outside their composition;
 7. lay out aggregates exactly per §6 — declaration order, standard padding,
