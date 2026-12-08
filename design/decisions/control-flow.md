@@ -92,7 +92,8 @@ word the language does not have.
 *provenance: refines CF-2 (`for` over the structural iterator protocol) on OP-12 (spec#238: a built-in
   index is unsigned), Declarations §3.4 (a literal's context and default) and Type System §4.2, §4.3
   (implicit widening); reads Comptime §1.1 (a constant expression) and §8.3 · spec: Control Flow §6,
-  §12 item 5; Comptime §8.3; Type System §6.4; Stdlib appendix §2.4 · owner decision 2026-12-08*
+  §12 item 5; Comptime §8.3; Declarations §3.4; Type System §6.4; Stdlib appendix §2.4 · owner
+  decision 2026-12-08*
 
 **Question.** Control Flow §6 made `a..b` a prelude `Range` value iterated by `for`, but gave no type
 to its elements. Under OP-12 that decides whether common loops index at all: with `n : usize`, is the
@@ -106,10 +107,10 @@ run-time loops, of which 3 (all in tests) have two literal bounds.
 bounds**, for `for` and for `comptime for`, whose variable is then a comptime value of that type:
 - a bound that is an integer literal or constant expression takes the other bound's type as its
   context, its representability checked: `0..n` with `n : usize` is a `usize` range, `0 .. N / 64`
-  with `N : u64` a `u64` one, `0 .. typeinfo(T).n` a `usize` one;
-- **two literal bounds get no special rule**: each takes the native signed default of Declarations
-  §3.4. A loop variable is a binding, not a literal, so OP-12's literal exception does not reach it,
-  and `for i in 0..3 { a[i] }` is ill-formed, written `for i in 0..usize(3)`;
+  with `comptime N : u64` a `u64` one, `0 .. typeinfo(T).n` a `usize` one;
+- **two integer-literal bounds get no special rule**: each takes the native signed default of
+  Declarations §3.4. A loop variable is a binding, not a literal, so OP-12's literal exception does
+  not reach it, and `for i in 0..3 { a[i] }` is ill-formed, written `for i in 0..usize(3)`;
 - two typed bounds follow Type System §4.2, §4.3: the same type, or the one the other widens to
   implicitly; with no common type (signed and unsigned, a brand and another type, any two different
   types under `no_abstractions`) the range is ill-formed, a located Semantic diagnostic.
