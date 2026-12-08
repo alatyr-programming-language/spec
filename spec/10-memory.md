@@ -436,6 +436,18 @@ crossing inside its block. Checked code traverses by
 **bounds-checked indexing** through typed arrays and slices; therefore checked
 code contains no pointer-arithmetic UB.
 
+**Pointer arithmetic counts bytes.** For `p` of type `ptr(T)` or `ptr(mut T)` and `n` of an
+unsigned integer type, `p + n` and `p - n` are the address `n` bytes past and `n` bytes before `p`:
+the machine add or subtract of `p`'s address and `n` widened to the address width, whatever `T`
+is. A signed `n` is ill-formed. A non-negative integer literal or constant expression is a
+well-formed `n` (it is not given the native signed default and refused), and a negative one is a
+compile error, as for a built-in index (Type System §6.4; which unsigned type a literal takes is
+open there too, spec#249). So `p + 1` on a `ptr(u64)` is the next byte, not the next element; the
+element step is written out, `p + i * T.size()` (I1, CG-11). The result has `p`'s type, `ptr(T)` with `p`'s permission. An
+address that overflows takes the ISA's wrap (below). `n + p` and `p - q` with `q` a pointer are
+not pointer arithmetic and are ill-formed; a distance is written
+`bitcast(usize, p) - bitcast(usize, q)` (MEM-17).
+
 **A pointer meeting an integer is the same capability.** Comparing a pointer with an
 integer — `p == 0`, `p != 0`, `p < 4096` — is listed here rather than in the comparison
 rules because what it asks is not a value question: it asks whether a machine address holds
@@ -1165,7 +1177,7 @@ A conforming implementation MUST:
    definite assignment — at compile time (§3);
 5. represent pointers as non-null `ptr(T)`/`ptr(mut T)`, represent absence
    as a niche-`0` `Option(ptr(T))`, enforce monotonic permissions, and confine
-   pointer arithmetic, integer↔pointer in either direction (including `str_at` and a
+   pointer arithmetic (a byte offset, §4.5), integer↔pointer in either direction (including `str_at` and a
    pointer read out as `usize`), and a pointer meeting an integer at a comparison
    (§4, §4.5) to an `unchecked` grant / assembly;
 6. guarantee temporal safety in checked code via the §5 mechanisms (statically for

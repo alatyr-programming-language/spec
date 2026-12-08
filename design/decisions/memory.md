@@ -365,6 +365,49 @@ arm above `ty_eq`, guarded by the kind pair and `PTRINT_GRANT == 0` (compiler#10
 when the pair rule lands the same marker covers a declared heterogeneous pair, because the condition is the
 same kind pair at the site.
 
+### MEM-17. Pointer arithmetic `p + n` / `p - n` counts bytes — spec#170
+*provenance: refines MEM-8 (pointers) and Memory §4.5's grant-only pointer arithmetic; reads I1,
+  I2, CG-11 and Type System §6.4's stride · spec: Memory §4.5, §8 item 5*
+
+**Question.** For `p : ptr(T)` inside an `unchecked` grant, Memory §4.5 confined pointer arithmetic
+but never said whether the offset `n` in `p + n` counts bytes or elements of `T`, which integer types
+`n` may have, whether `p - n`, `n + p` and `p - q` belong to the operation, or what the result type
+is. The shared IR builds `p + n` only for a one-byte pointee, where both units agree, and refuses
+the rest; 66 compiler `src/` functions stopped there (compiler#1992 census at `d205e80b`), and the
+checker typed `p + n` as an integer (compiler#529).
+
+**Decision (owner, 2026-12-08).** **Bytes** (the brief's option 1). `p + n` and `p - n` are the address
+`n` bytes past or before `p`, with the ISA's wrap. `n` is an unsigned integer, widened to the address
+width. The result is `ptr(T)` with `p`'s permission. `n + p` and `p - q` are not part of the
+operation: a distance is `bitcast(usize, p) - bitcast(usize, q)`.
+
+Derived, not the owner's wording: "`n` is an unsigned integer" makes a signed `n` ill-formed, and
+a literal or constant `n` is treated as a built-in index is (OP-12: non-negative well-formed, negative
+a compile error, its type open under spec#249), so `p + 1` is well-formed.
+
+**Why.** It is the machine's add with nothing inserted (I1, I2), one reading for every pointee. No
+offset changes its meaning: measured at compiler `206a7636` and benchmarks `f042420`, every
+pointer-arithmetic site found is on a byte pointer (2041 `str_at(p + n, …)` byte views in `src/`, 4 in
+tests), and a wider step already writes its scale and bitcasts (29 `src/` sites of
+`bitcast(ptr(T), d + i * 8)`); the 66 refused functions work today with the offset in bytes, and
+build as a byte offset for any pointee. The element step stays expressible as `p + i * T.size()`
+(I1, CG-11).
+
+**Consequence for the byte views (not in the brief).** `str_at` takes its address as `usize` (Stdlib
+appendix §3.6), and the checker accepted `str_at(src + p, n)` with `src : ptr(u8)` only because it typed
+`p + n` as an integer (compiler#529). With `p + n : ptr(T)` — the result type of every option the brief
+weighed — such a call passes a pointer to a `usize` parameter, which no implicit conversion allows
+(Type System §4.3), so it is ill-formed until it is written `str_at(bitcast(usize, src) + p, n)` (about
+2000 lines and 2500 such calls in the compiler's `src/` at `origin/main`, 2026-12-08). Whether `str_at` should take a
+`ptr(u8)` instead is a separate question (spec#265).
+
+**Rejected.** *Elements of `T`* (`p + n` is `n × T.size()` bytes, Type System §6.4's stride) —
+`p + 1` would step an array, but any of the 66 functions that adds a byte offset to a wide pointer
+would silently change value (a wrong value, not a diagnostic), a byte offset on a wide pointer would
+need a cast to `ptr(u8)` and back, and the emitters, the IR and the checker all change. *One-byte
+pointees only* — no unit question, but the 66 functions become ill-formed and need a cast to
+`ptr(u8)` at each step without adding information.
+
 ### MEM-11. A value-expression gets a temporary only in a read-only receiver slot; a store into one is ill-formed — spec#47
 *provenance: refines MEM-6 (places and values) and the receiver auto-ref of MOD-3/OP-5; reads OP-8 and
   Memory §5.3.1 · spec: Memory §1.6, §5.9, §8; Type System §4.5; Functions §1.4; Modules §2; Comptime
