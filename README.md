@@ -3,7 +3,7 @@
 **A systems programming language whose ceiling of expressiveness equals the assembler's —
 with abstractions that stay transparent in code generation.**
 
-![spec version 1.14.0](https://img.shields.io/badge/spec-1.14.0-blue)
+![spec version 1.15.0](https://img.shields.io/badge/spec-1.15.0-blue)
 ![status: draft under review](https://img.shields.io/badge/status-draft%20under%20review-orange)
 ![license CC BY 4.0 / Apache-2.0](https://img.shields.io/badge/license-CC%20BY%204.0%20%2F%20Apache--2.0-green)
 
@@ -23,7 +23,22 @@ contradiction between two files is a defect to be fixed rather than a matter of 
 
 ## Status
 
-**Version `1.14.0` — the Alatyr v1 specification, under review. Not accepted.**
+**Version `1.15.0` — the Alatyr v1 specification, under review. Not accepted.**
+
+Revision 1.15.0 records fourteen normative decisions. A built-in index is of any unsigned integer
+type, and a signed one is ill-formed (OP-12). A range iterated by `for` or `comptime for` yields the
+common type of its bounds, a literal bound taking the other bound's type, so `for i in 0..n` over
+`n : usize` indexes and `for i in 0..3 { a[i] }` does not (CF-13). `%` is an integer operation only
+(OP-11). Pointer arithmetic counts bytes (MEM-17), and `str_at` takes its address as `ptr(u8)`
+(STD-14). A store evaluates its place before its right-hand side (OP-13). `bitcast` between a pointer
+and a floating-point type is ill-formed (TYP-20). An integer constant expression's `/`, `%` and
+bitwise operators agree with the signed run-time operators (CT-16). A `str` is a `[u8]` for every
+slice operation and for `.ptr` / `.len` (TYP-21). A contextual keyword is not a valid module stem
+(MOD-18). A short call whose trailing variadic could take the allocator's argument is ill-formed,
+and the allocator may be named (FN-19). The entry forms stay as in 1.14.0, and an entry declaration
+of another form is a located diagnostic under `startup = libc` as under `raw` (TOOL-31). And two
+`fmt` layouts: a value-position `comptime if` and a `comptime match` always wrap (TOOL-32), as does a
+member chain with a comment inside it (TOOL-33).
 
 Revision 1.14.0 records ten normative decisions. It revises 1.13.0's MEM-15 and FN-17, which
 made the library's ambient-allocator idiom ill-formed; 1.13.0 is not to be pinned or targeted. An
@@ -373,7 +388,7 @@ shifted, or repurposed; a decision that changes is superseded by a new entry.
 
 | Repository | What it holds | Status |
 |---|---|---|
-| [`spec`](https://github.com/alatyr-programming-language/spec) (this one) | The normative specification and the design record behind it | `1.14.0` — under review |
+| [`spec`](https://github.com/alatyr-programming-language/spec) (this one) | The normative specification and the design record behind it | `1.15.0` — under review |
 | [`compiler`](https://github.com/alatyr-programming-language/compiler) | The reference toolchain — front end, lowering, GAS / WAT emission, the CLI — together with the prelude and standard library specified in chapter [100](spec/100-stdlib.md) and appendix [160](spec/160-appendix-stdlib.md) | In development |
 
 The direction of authority runs one way and does not reverse: **the toolchain conforms to
@@ -396,7 +411,7 @@ confer it either: an independent implementation is conforming when it matches *t
 not when it matches the reference. Three things worth knowing before you start:
 
 - The specification is a **draft under review**. Cite the revision you built against
-  (`1.14.0`) — or, until you conform to one, name it as your **target revision** and publish
+  (`1.15.0`) — or, until you conform to one, name it as your **target revision** and publish
   your known deviations (Overview §6) — and expect the text to move under you: during
   review, MINOR is the digit that bumps whenever a norm changes. The leading `1` is the
   *language* version, not a claim that the text is settled — see `CHANGELOG.md`.

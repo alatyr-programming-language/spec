@@ -49,6 +49,8 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+## 1.15.0 — 2026-12-08
+
 **Normative — a range's element type is the common type of its bounds (Control Flow §6, §12 item 5;
 Comptime §8.3; Declarations §3.4; Type System §6.4; Stdlib appendix §2.4; CF-13, OP-12; glossary;
 aspects-map).** A range `a..b` or `a..=b` iterated by `for` or `comptime for` yields the common type
