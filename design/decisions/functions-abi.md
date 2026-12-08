@@ -440,13 +440,12 @@ AbiSelector := enum { Conv( Abi ), Naked, Entry }
 prologue/epilogue** enumerated normatively in the ABI appendix (§3.3): recover the platform's entry state,
 record it where `args`/`env` can read it, establish a call-ready frame, call the body, and terminate the
 process with its result. The function is written as an **ordinary** function that declares **no
-parameters** — `fn()` or `fn() -> R` (*refined by TOOL-31:* `R` any integer type of ABI appendix §3.3,
-narrowed to `i32` checked when wider; first written as `fn() -> i32`), whose result is the process exit
-status — because the entry state is a per-target fact the prologue captures rather than an argument list
-that would differ per platform. One source form therefore works across ELF, PE and Mach-O, and what the
-prologue does is documented per target rather than inferred (I1: the cost and the shape are predictable
-from the source plus the table). What it records is a **named, documented static**, emitted only when
-`args`/`env` are reachable, so the cost is visible and zero when unused (I2/I3).
+parameters** — `fn()` or `fn() -> i32`, whose result is the process exit status — because the entry state is
+a per-target fact the prologue captures rather than an argument list that would differ per platform. One
+source form therefore works across ELF, PE and Mach-O, and what the prologue does is documented per target
+rather than inferred (I1: the cost and the shape are predictable from the source plus the table). What it
+records is a **named, documented static**, emitted only when `args`/`env` are reachable, so the cost is
+visible and zero when unused (I2/I3).
 
 The selector is **opt-in and visible at the declaration** (*amended by TOOL-31:* on the declaration
 `Target.entry` names it is implicit wherever it applies, and `@abi(naked)` opts out): `@abi(naked)` remains available and remains the

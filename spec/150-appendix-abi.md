@@ -175,9 +175,9 @@ AbiSelector := enum { Conv( Abi ), Naked, Entry }   # a convention, "no lowering
   hardware (Functions §6.4).
 - **`entry`** is likewise a sentinel, not an `Abi`: it marks **the process entry** and
   selects the **per-target entry prologue/epilogue** of §3.3 (FN-12). The function is
-  written as an ordinary function but declares **no parameters** (`fn()` / `fn() -> R`, `R`
-  an integer type, §3.3): the platform's entry state is captured by the prologue, not passed
-  as arguments, and the body's result becomes the process exit status. `@abi(entry)` selects it.
+  written as an ordinary function but declares **no parameters** (`fn()` / `fn() -> i32`,
+  §3.3): the platform's entry state is captured by the prologue, not passed as arguments,
+  and the body's result becomes the process exit status. `@abi(entry)` selects it.
 
 `@abi` does **not** accept string-literal shortcuts: `@abi("c")` and
 `@abi("syscall")` are ill-formed. ABI selection follows the language's ordinary
@@ -206,25 +206,16 @@ value-resolution model; strings remain for exact external/linker names such as
 `@abi(entry)` (§3.1; FN-12) is available under **`startup = raw`** (Manifest appendix §3.2) and
 marks the function the process starts in; on the declaration `Target.entry` names it is
 implicit (below; TOOL-31). Its **declared form is portable**: `fn()` or
-`fn() -> R` — no parameters — where `R` is one of the integer types `u8`, `u16`, `u32`, `u64`,
-`usize`, `i8`, `i16`, `i32`, `i64` and `isize`. The multiword `u128` (`uint(128)`) and a brand
-over an integer type, such as `char`, are not among them. The platform's entry state is not a
-parameter list but a per-target fact the prologue captures, and the command line and
-environment are read through the library (`args`/`env`, Stdlib appendix §7), so one source
-form is correct on every target.
+`fn() -> i32` — no parameters. The platform's entry state is not a parameter list but a
+per-target fact the prologue captures, and the command line and environment are read
+through the library (`args`/`env`, Stdlib appendix §7), so one source form is correct on
+every target.
 
 The compiler emits, in this order: **capture** the platform entry state, **record** it for
 `args`/`env`, **establish** a call-ready frame (stack alignment per §3.2), **call** the body
 under the target's default convention (§2), and **terminate** the process with the body's
-result (`0` when the body has no result). The terminate step passes the process exit an `i32`. A
-result whose type's range lies within `i32`'s — `u8`, `u16`, `i8`, `i16`, `i32`, and `isize`
-where it is 32 bits wide — is passed as its value, and no check is emitted. A result of any other
-admitted type is converted to `i32` by value, **checked** like a narrowing (Type System §4.2): a
-value outside `i32`'s range traps (I11) instead of terminating the process with it. The
-conversion belongs to the emitted prologue, outside every `unchecked` scope the program writes,
-and a scope is lexical (CG-6, CG-7), so it is always checked. Of that `i32` the parent process
-observes what the platform passes on: the low 8 bits on `elf` and `macho`, all 32 bits on `pe`.
-What "capture" and "terminate" mean is fixed per container:
+result (`0` when the body has no result). What "capture" and "terminate" mean is fixed per
+container:
 
 | container / os | state on entry | terminate with |
 |---|---|---|
@@ -266,9 +257,8 @@ its use is a diagnostic — `@abi(naked)` is the form there:
 `Machine`, in a build whose `kind` is `executable` or `object` and outside
 `Limit.no_abstractions` — everywhere `@abi(entry)` is applicable — the declaration
 `Target.entry` names **is** `@abi(entry)` when it carries no `@abi` of its own. So
-`main := fn() -> u64 { … }` is a complete program: the prologue above runs, and the body's
-result, narrowed as above, is the exit status, with no call to `exit`; `main := fn() { … }`
-exits with `0`.
+`main := fn() -> i32 { … }` is a complete program: the prologue above runs, and the body's
+result is the exit status, with no call to `exit`; `main := fn() { … }` exits with `0`.
 Writing `@abi(entry)` on it is allowed and means the same; **`@abi(naked)` opts out**,
 leaving the frame and the process exit to the body. Where `@abi(entry)` is not applicable —
 `Machine.Bare`, and under `Limit.no_abstractions` — the entry declaration MUST carry
@@ -296,8 +286,7 @@ allow-list requires every emitted runtime instruction to be one the programmer w
 (Assembly §1.1): the entry form there is `@abi(naked)`.
 
 **Diagnostics** (all **Semantic**, per build): a declared form other than `fn()` /
-`fn() -> R` with `R` one of the integer types above; **more than one** `@abi(entry)` function
-reachable in one built artifact; an
+`fn() -> i32`; **more than one** `@abi(entry)` function reachable in one built artifact; an
 `@abi(entry)` function that `Target.entry` does **not** name; `@abi(entry)` under
 `startup = libc` (the platform's start-up owns the entry, so there is no prologue to emit);
 `@abi(entry)` in a build whose `kind` is neither `executable` nor `object`; and, spanned
@@ -320,14 +309,12 @@ function the program must supply, by exact name and form:
 | `pe`, `subsystem = windows` | `WinMain` | `fn(in inst : usize, in prev : usize, in cmd : ptr(u8), in show : i32) -> i32` |
 | `pe`, `subsystem = native` | — | `startup = libc` is a **Config diagnostic** (no CRT start-up exists) |
 
-The result type is the one the table names: there is no prologue to narrow a wider result,
-and the platform's start-up reads an `i32`, so a supplied `main` or `WinMain` declaring a
-result of any other type is a Semantic diagnostic spanned on its declaration (TOOL-31).
-
 That declaration MUST be **root-level** so its symbol is unprefixed (Modules §6.1), or carry
 an exact `@export` of the name above; it is emitted and is the artifact's reachability root
-exactly as `entry`'s declaration is under `raw` (Modules §6.4). The wide (`w`-prefixed)
-CRT entry forms are **additive** (FND-6): v1 fixes the narrow ones.
+exactly as `entry`'s declaration is under `raw` (Modules §6.4). Declaring it in any other
+form — a result of a type other than `i32` among them — is a located **Semantic**
+diagnostic, as any form other than `fn()` / `fn() -> i32` is under `raw`. The wide
+(`w`-prefixed) CRT entry forms are **additive** (FND-6): v1 fixes the narrow ones.
 
 ---
 
@@ -606,15 +593,12 @@ A conforming implementation MUST:
    **`@abi(entry)`** as the per-container entry prologue/epilogue of §3.3 — rejecting it
    on `Os.none`, `Container.com`, `startup = libc`, a non-`executable`/`object` build, a
    declaration `Target.entry` does not name, a second such function in one artifact, and
-   any declared form other than `fn()` / `fn() -> R` with `R` an integer type of §3.3;
-   terminating with `0` or the result, narrowed to `i32` checked when its type's range
-   exceeds `i32`'s; applying it **implicitly** to the
+   any declared form other than `fn()` / `fn() -> i32`; applying it **implicitly** to the
    declaration `Target.entry` names wherever it is applicable, `@abi(naked)` opting out, and
    rejecting on that declaration any other selector, or none where `@abi(entry)` is not
    applicable and the default selector is not `naked` (TOOL-31); emitting the recorded entry state
    as the documented `alatyr_entry_state` static only when `args`/`env` are reachable; and
-   supporting the `startup = libc` start-up-called function per the §3.3 table, rejecting a
-   result of a type the table does not name — and
+   supporting the `startup = libc` start-up-called function per the §3.3 table — and
    `@abi(value)` per-site selection (Functions §6.2);
 4. implement **`@abi(syscall)`** per the OS/arch table of §5 where §5 defines one for the
    target (`Os.android` uses the Linux rows), rejecting it with a located diagnostic where it
