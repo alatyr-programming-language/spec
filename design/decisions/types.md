@@ -691,3 +691,36 @@ CG-11), and the refusal can be relaxed later without breaking programs (I10).
 **Rejected.** *Well-formed under an `unchecked` grant, like pointer↔integer* — an address read as a
 float gives the same knowledge as one read as an integer, but it adds a second spelling of a crossing
 already expressible through `usize`, with no real use.
+
+### TYP-21. A `str` is a `[u8]` for every slice operation and for the fields `.ptr` / `.len` — spec#174
+*provenance: refines Types §7's "`str` — a slice of UTF-8 bytes (`[u8]`)" and SYN-3's explicit
+  length units; reads OP-9 and STD-4 · spec: Type System §7; Stdlib appendix §3.6*
+
+**Question.** Types §7 declares `str` a slice of UTF-8 bytes, while Stdlib appendix §3.6 gives `str` its
+own list (`byte_len`, `codepoint_count`, `chars`, `bytes`, `str_at`), says length is reported "with
+explicit units", and spells identity through `bytes(a).ptr`. Whether the slice operations of §3.5
+(`len`, `first`, `last`, `iter`, sub-slicing) and the pair's fields `.ptr` / `.len` apply to a `str` was
+not said in one place; the IR builder refused `s.ptr` (compiler#1863 shape (b), 54 `src/` functions at
+0.7.0) while the checker accepted both fields.
+
+**Decision (owner, 2026-12-08).** **A `str` is a `[u8]` for every slice operation and field** (the
+brief's option 1). `s.len` / `s.len()` is the length in bytes and `s.ptr` the address of the first byte;
+`first`, `last` and `iter` work over bytes; `byte_len` stays as the spelling that names its unit. Not
+settled here: what a sub-slice `s[a..b]` is. The brief left open whether it must end on code points,
+as the scalar index must (OP-9), and spec#78 asks that together with its result type, so the chapters
+leave the whole `str` range index to spec#78 rather than read it as `[u8]`'s.
+
+**Why.** Types §7 already declares the fact: a byte length is declared and visible in the type, not
+hidden (PRIN-3, PRIN-4). Every line of real code stays as written — measured at compiler `206a7636` and
+benchmarks `f042420`, on names declared `: str`: `s.len` 18–57 library, 37 test and 355–500 `src/`
+sites; `s.len()` 13–18 test sites; `s.ptr` 2–10 library, 2 test and 57–84 `src/` sites; the library's
+own `byte_len` is written `return s.len`. One representation, one set of operations, and the explicit
+`byte_len` / `bytes(s)` forms stay expressible (I1, CG-11).
+
+**Rejected.** *Only §3.6's own list* — every length names its unit, but roughly 480–710 lines break,
+most in the compiler's `src/`, the library's `byte_len` could not be written as it is, the typical
+`while i < s.len {` and `unchecked bitcast(usize, s.ptr)` become longer spellings of the same fact, and
+compiler#1863's 54 functions would wait on the `bytes` lowering (compiler#1861). *The pair's fields
+apply, the slice operations do not* — `s.len` well-formed but `s.len()` not, although UFCS makes
+`x.len()` ≡ `len(x)` for every other slice: one name with two answers, and the tests that write
+`s.len()` break.

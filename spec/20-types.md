@@ -879,7 +879,12 @@ type system fixes only their **nature and layout**:
 - **`[T]`** (slice) — a pointer + length pair over a contiguous run of `T` (§6.4);
   the layout is that library pair, not a primitive.
 - **`str`** — a slice of **UTF-8 bytes** (`[u8]`); its byte length is not its
-  code-point count (§7, `char` bullet).
+  code-point count (§7, `char` bullet). It is a `[u8]` for every slice operation of Stdlib
+  appendix §3.5 and for the pair's fields (TYP-21): `s.len` and `s.len()` are its length in
+  bytes, `s.ptr : ptr(u8)` the address of its first byte, and `first`, `last` and `iter` work
+  over its bytes. Where Stdlib appendix §3.6 gives `str` its own rule, that rule stands (the
+  scalar index's code-point-boundary check, OP-9). The range index `s[a..b]` is the one slice
+  operation this does not define: its result type and its checks stay open (spec#78).
 
 Both are **views**, and the view *is* the value: a `[T]` or `str` binding, field,
 parameter, return value or array element holds the **two-word pair itself** (pointer +

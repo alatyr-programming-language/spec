@@ -486,7 +486,9 @@ Canonical terms, so that terminology doesn't drift between chapters. Expanded as
   `{ptr, byte-length}` view; its byte length is **not** its code-point count, and indexing is by
   byte (the built-in slice read plus the code-point-boundary check, a read-only place, OP-9; an
   out-of-range or mid-code-point index fails through `trap()` like an array index, CG-13);
-  `==`/`<` compare its bytes, not the view (STD-4). `String` is the
+  `==`/`<` compare its bytes, not the view (STD-4); every slice operation and the fields `.ptr` /
+  `.len` apply to it as a `[u8]`, so `s.len` counts bytes, except the range index, which is open (TYP-21;
+  spec#78). `String` is the
   **alloc-tier growable owned** UTF-8 buffer (Stdlib §6) — the counterpart that *grows*; `str` is a borrowed view.
   `String`, like `Vec(T)`, is **`@owning(Mechanism.region)`** (non-copyable; MEM-12) and always region-owning, so it
   may be dropped without `free`, its buffer returning when the arena closes (MEM-16). Its growth

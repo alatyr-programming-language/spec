@@ -538,8 +538,12 @@ pointer comparison, legal in checked code (Memory §4.5).
 #### 3.6 `str` (base)
 
 A slice of **UTF-8 bytes** (`[u8]`) with the **validated-UTF-8 invariant** (Type System
-§7; Grammar §2.4). Length is reported with **explicit units** (byte ≠ code point is
-named, not hidden):
+§7; Grammar §2.4). Every slice operation of §3.5 and the pair's fields `.ptr` / `.len` apply
+to a `str` as to that `[u8]` (TYP-21), so `len` / `.len` counts **bytes**, as for any `[u8]`, and
+`.ptr` is a `ptr(u8)`; where this section gives a `str` its own rule, that rule stands (the scalar
+index below). The range index `s[a..b]` is not defined by this: its result type and its checks stay
+open (spec#78). Length is also reported with **explicit units**
+(byte ≠ code point is named, not hidden):
 
 ```
 byte_len(in self) -> usize             # O(1)
