@@ -651,7 +651,7 @@ written `_ := m.insert(k, v)` (Functions §3.3); the one-step exchange is `repla
 ### STD-14. `str_at` takes its address as `ptr(u8)` — spec#265
 *provenance: refines STD-1 (the appendix's `str` operation set) and CG-7's raw `str_at` call (the
   appendix signature `str_at(in p : usize, in n : usize)`); follows MEM-17's `p + n : ptr(T)` · spec:
-  Stdlib appendix §3.6; Memory §4.5, §8 item 5 · owner decision 2026-12-08, spec#265*
+  Stdlib appendix §3.6; Memory §4.5 · owner decision 2026-12-08, spec#265*
 
 **Question.** `str_at(in p : usize, in n : usize) -> str` took the address as an integer. MEM-17 types
 `p + n` on `p : ptr(T)` as `ptr(T)`, so the byte-view idiom `str_at(src + p, n)` with `src : ptr(u8)`

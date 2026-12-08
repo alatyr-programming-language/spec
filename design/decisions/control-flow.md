@@ -99,15 +99,15 @@ word the language does not have.
 to its elements. Under OP-12 that decides whether common loops index at all: with `n : usize`, is the
 `i` of `for i in 0..n` a `usize`, or is the range ill-typed because `0` alone takes the native signed
 default? And what is `i` in `for i in 0..10`? On compiler `0b468821` and benchmarks `f042420`, 97
-built-in index sites sit in 44 such loops: 80 in 27 `comptime for` loops over `0 .. N / 64` and
-`0 .. typeinfo(T).n` (all 67 library sites, `lib/base/u128.al` and `lib/base/derive.al`), and 17 in
+built-in index sites sit in 44 such loops: 80 in 27 `comptime for` loops over `0..N / 64` and
+`0..typeinfo(T).n` (all 67 library sites, `lib/base/u128.al` and `lib/base/derive.al`), and 17 in
 run-time loops, of which 3 (all in tests) have two literal bounds.
 
 **Decision (owner, 2026-12-08).** **The element type of a range is the common type of its two
 bounds**, for `for` and for `comptime for`, whose variable is then a comptime value of that type:
 - a bound that is an integer literal or constant expression takes the other bound's type as its
-  context, its representability checked: `0..n` with `n : usize` is a `usize` range, `0 .. N / 64`
-  with `comptime N : u64` a `u64` one, `0 .. typeinfo(T).n` a `usize` one;
+  context, its representability checked: `0..n` with `n : usize` is a `usize` range, `0..N / 64`
+  with `comptime N : u64` a `u64` one, `0..typeinfo(T).n` a `usize` one;
 - **two integer-literal bounds get no special rule**: each takes the native signed default of
   Declarations §3.4. A loop variable is a binding, not a literal, so OP-12's literal exception does
   not reach it, and `for i in 0..3 { a[i] }` is ill-formed, written `for i in 0..usize(3)`;

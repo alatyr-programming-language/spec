@@ -371,7 +371,7 @@ different output for one program, the hole I11 and FND-3 rule out.
 ### OP-12. A built-in index is of any unsigned integer type; a signed index is ill-formed — spec#238
 *provenance: refines OP-3 (the built-in index) and OP-9 (the `str` index); reads Declarations §3.2,
   §3.4 (the native signed default, a literal's context), CG-7 and CG-13 · spec: Type System §4.5,
-  §6.4; Stdlib appendix §3.5, §3.6*
+  §6.4, §12 item 7; Stdlib appendix §3.5, §3.6*
 
 **Question.** Type System §6.4 made the built-in array/slice index bounds-checked but did not give
 the index operand's type. The library side was fixed (`Vec(T)`'s `at` takes `i : usize`), the

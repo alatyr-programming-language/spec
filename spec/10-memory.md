@@ -414,7 +414,8 @@ identity; Type System chapter).
 
 Pointer arithmetic and an integer↔pointer conversion **in either direction** are
 capability-requiring operations: fabricating a pointer from an integer (`bitcast` to a pointer
-type), and reading a pointer out as an integer **value** (`bitcast` to `usize`, the only *operator*
+type; `str_at` takes a `ptr(u8)` and is not one, Stdlib appendix §3.6, STD-14), and reading a
+pointer out as an integer **value** (`bitcast` to `usize`, the only *operator*
 that keeps the program's meaning explicit — UFCS `p.bitcast(usize)` is the same operator, Type System §4.4, not a second
 permission). A derived `Eq`/`Ord`/`Hash` over a whole pointer reaches that read too, but **granted where
 it is generated**: Stdlib appendix §2.6's derive expands to library code that spells its `Pointer` arm as

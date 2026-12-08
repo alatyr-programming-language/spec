@@ -54,7 +54,7 @@ Comptime §8.3; Declarations §3.4; Type System §6.4; Stdlib appendix §2.4; CF
 aspects-map).** A range `a..b` or `a..=b` iterated by `for` or `comptime for` yields the common type
 of its two bounds. A bound that is an integer literal or constant expression takes the other bound's
 type, its representability checked: `for i in 0..n` with `n : usize` binds `i : usize`, and
-`comptime for i in 0 .. N / 64` with `comptime N : u64` binds a comptime `u64`. Two literal bounds
+`comptime for i in 0..N / 64` with `comptime N : u64` binds a comptime `u64`. Two literal bounds
 take the native signed default, with no special rule, so `for i in 0..3 { a[i] }` is ill-formed
 under OP-12 and is written `for i in 0..usize(3)`. Two typed bounds have the same type or one
 widening implicitly to the other (Type System §4.2, §4.3); otherwise the range is a located Semantic
@@ -81,9 +81,9 @@ and under `no_unchecked`, the caller vouching that the `n` bytes at `p` are vali
 the view; it is no longer an integer-to-pointer conversion (spec#265; owner decision, 2026-12-08).
 
 **Normative — under `startup = libc` a `main` or `WinMain` of another form is a located diagnostic
-(ABI appendix §3.3; TOOL-31).** The entry form stays `fn()` or `fn() -> i32` under `raw` and the
-`libc` table's forms under `libc`, as in 1.14.0; a declaration of the required name in any other
-form, a result of a type other than `i32` among them, is a located Semantic diagnostic in both
+(ABI appendix §3.3, §7 item 3; TOOL-31).** The entry form stays `fn()` or `fn() -> i32` under `raw`
+and the `libc` table's forms under `libc`, as in 1.14.0; a declaration of the required name in any
+other form, a result of a type other than `i32` among them, is a located Semantic diagnostic in both
 modes. Rejected: any integer entry result under `raw`, narrowed checked to `i32` (spec#261,
 reverted; owner decision, 2026-12-08).
 
@@ -102,11 +102,11 @@ OP-9); its range index `s[a..b]` is not defined by this and stays open, result t
 2026-12-08).
 
 **Normative — an integer constant expression's `/`, `%` and bitwise operators agree with the signed
-run-time operators (Comptime §1.1; CT-16, CT-14; aspects-map).** Over exact integers, `/` truncates
-toward zero, `%` takes the sign of the dividend, and `&`, `|`, `^` and `~` act on the two's complement
-of unbounded width: `-7 / 2` is −3, `-7 % 2` is −1, `~7` is −8, `-8 & 255` is 248. The result is still
-checked against the context type, so `x : u8 = ~0` stays rejected (spec#91; owner decision,
-2026-12-08).
+run-time operators (Comptime §1.1, §11 item 1; CT-16, CT-14; aspects-map).** Over exact integers,
+`/` truncates toward zero, `%` takes the sign of the dividend, and `&`, `|`, `^` and `~` act on the
+two's complement of unbounded width: `-7 / 2` is −3, `-7 % 2` is −1, `~7` is −8, `-8 & 255` is 248.
+The result is still checked against the context type, so `x : u8 = ~0` stays rejected (spec#91;
+owner decision, 2026-12-08).
 
 **Normative — `bitcast` between a pointer and a floating-point type is ill-formed (Type System §4.4,
 §12 item 5; TYP-20; aspects-map).** `bitcast(f64, p)` with `p` a pointer and `bitcast(ptr(T), x)` with
@@ -131,13 +131,13 @@ well-formed. `n + p` and `p - q` are ill-formed; a distance is `bitcast(usize, p
 spec#170; owner decision, 2026-12-08).
 
 **Normative — a built-in index is of any unsigned integer type; a signed index is ill-formed (Type
-System §4.5, §6.4; Stdlib appendix §3.5, §3.6; OP-12; aspects-map).** The index of the built-in
-index operator — in `a[i]`, `a[i] = v`, `a[i] ⊕= rhs` and each bound of a range index on an array or
-a slice, and in a `str`'s `s[i]` — is one of `u8`, `u16`, `u32`, `u64` and `usize`. A signed index,
-such as a `mut i := 0` counter, is a located Semantic diagnostic suggesting `: usize`; a
-non-negative literal index stays well-formed. The bounds check compares the unsigned value with the
-length, so a value above a narrower target's `usize` range traps. A library aggregate's index keeps
-the type its own `at` / `index_set` / `index_range` declares (`Vec(T)`'s `at` takes `usize`)
+System §4.5, §6.4, §12 item 7; Stdlib appendix §3.5, §3.6; OP-12; aspects-map).** The index of the
+built-in index operator — in `a[i]`, `a[i] = v`, `a[i] ⊕= rhs` and each bound of a range index on an
+array or a slice, and in a `str`'s `s[i]` — is one of `u8`, `u16`, `u32`, `u64` and `usize`. A
+signed index, such as a `mut i := 0` counter, is a located Semantic diagnostic suggesting `: usize`;
+a non-negative literal index stays well-formed. The bounds check compares the unsigned value with
+the length, so a value above a narrower target's `usize` range traps. A library aggregate's index
+keeps the type its own `at` / `index_set` / `index_range` declares (`Vec(T)`'s `at` takes `usize`)
 (spec#238; owner decision, 2026-12-07).
 
 **Normative — `%` is an integer operation; `f32` / `f64` have none (Concurrency §7.8, §8 item 6; Type System

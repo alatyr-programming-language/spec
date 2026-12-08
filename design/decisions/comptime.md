@@ -486,7 +486,8 @@ ill-formed; Declarations §3.4 cites the rule; Concurrency §6.5, its §8 item 7
 unsigned negation is the operator over a typed operand, not a constant expression's.
 
 ### CT-16. An integer constant expression's `/`, `%` and bitwise operators agree with the signed run-time operators — spec#91
-*provenance: completes CT-14 (the per-operator meanings over exact integers) · spec: Comptime §1.1*
+*provenance: completes CT-14 (the per-operator meanings over exact integers) · spec: Comptime §1.1,
+  §11 item 1*
 
 **Question.** CT-14 evaluates an integer constant expression over exact integers and checks only the
 result, but gave `/` and `%` only over non-negative operands and `&`, `|`, `^` only over non-negative
