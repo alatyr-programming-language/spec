@@ -442,6 +442,27 @@ omitted at the call, the default expression is supplied, and it is **visible in 
 signature**. `out` and `in out` parameters have **no** defaults (a result place must
 be provided).
 
+**Names in a default (FN-21).** A default expression is resolved **where the function is
+declared**, never in the caller's scope. It sees the **parameters declared before** its
+own, comptime type-parameters included, and the names of the scope the function is declared in,
+which those parameters shadow (Declarations §6.1). It sees neither its own parameter nor a later
+one, a type-parameter included. A name that no parameter it sees binds resolves as it does at the
+function's declaration, outside the parameter list (Declarations §5, §6.1), the base prelude's
+functions included; a name that nothing resolves there is unbound. An earlier parameter named in a default has the value it has
+in this call, whether that value was written, elided (§5.5) or itself supplied by a default
+(§5.4).
+
+```
+size0 : u64 = 2
+f := fn(a : u64, size0 : u64 = size0) -> u64 { a + size0 }    # the module's `size0`
+g := fn(a : u64, b : u64 = a + 1) -> u64 { a + b }            # the earlier parameter
+h := fn(T : type, v : T, n : usize = size(T)) -> usize { n }  # the type-parameter
+k := fn(a : u64 = b, b : u64) -> u64 { a + b }                # ill-formed: `b` is unbound
+
+f(40)             # 42
+g(4)              # 9
+```
+
 #### 5.2 Named arguments
 
 Arguments MAY be **named** at the call: `f(x = 1, y = 2)`. This is the **same `=`
@@ -476,6 +497,18 @@ only which parameter each argument binds to, never **when** it is evaluated. The
 **no** implicit reordering of side effects (I1/I3); a different evaluation order is
 obtained explicitly, by binding arguments to temporaries in the desired order
 beforehand.
+
+A **supplied default** (§5.1) is evaluated **after every written argument**, whichever
+parameters those bind; several supplied defaults are evaluated in the **declaration order of
+their parameters** (FN-20).
+
+```
+mut N : u64 = 0
+tick := fn() -> u64 { N = N + 1 ; N }
+f := fn(a : u64 = tick(), b : u64) -> u64 { a * 10 + b }
+
+f(b = tick())     # 21: the written argument first (b = 1), then a's default (a = 2)
+```
 
 #### 5.5 Allocator elision — the ambient allocator (MEM-5)
 
@@ -897,8 +930,8 @@ C functions such as `printf`.
 - A **generic** function is **monomorphized** (Comptime §3.4): each comptime-argument
   set yields one concrete function; no comptime parameter survives to run time.
 - **Defaults** are supplied at the **call site** (the default expression is evaluated
-  there, §5.1); **named arguments** are reordered to positional at compile time
-  (§5.2).
+  there, §5.1, after the written arguments, §5.4); **named arguments** are reordered to
+  positional at compile time (§5.2).
 - No call introduces hidden control flow, allocation, or copies beyond the documented
   ABI lowering (§4; I3); `defer` runs on all normal exits (§3.5).
 
@@ -1024,7 +1057,11 @@ A conforming implementation MUST:
    reject an owning immediate `U` rather than copying or consuming it (§4; Type System
    §8.1; I1/I3);
 6. permit defaults only on `in` parameters (visible in the signature, evaluated at
-   the call site) and named arguments via the struct-construction `=` mechanism,
+   the call site after every written argument, in parameter order, §5.4; FN-20), resolve a
+   default's names where the function is declared, with the parameters
+   declared before the default's own, comptime type-parameters included, in scope and no other
+   parameter (§5.1; FN-21),
+   and permit named arguments via the struct-construction `=` mechanism,
    rejecting an argument given both positionally and by name (§5); treat as an allocator
    parameter exactly an `in` parameter of type `ptr(mut X)` with `X` the protocol `alloc`, a
    comptime type-parameter `A : alloc` of the same function, or a concrete type that satisfies

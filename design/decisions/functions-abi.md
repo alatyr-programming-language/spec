@@ -114,7 +114,9 @@ arguments reuse existing mechanisms** — `in`-parameter defaults are visible in
 (the omitted expression is supplied at the call site); named arguments use the *same* `=`
 label mechanism as struct construction, giving order-independence that combines with
 defaults; and argument expressions **evaluate left-to-right in call-site source order** so
-that named→positional reordering affects binding, not evaluation (nothing hidden); a short
+that named→positional reordering affects binding, not evaluation (nothing hidden), the supplied
+defaults following the written arguments in parameter order (FN-20) and seeing the parameters
+declared before their own (FN-21); a short
 call that could omit either an elided allocator or a defaulted parameter is refused (FN-16), so is
 one whose trailing variadic could take the allocator's argument, where the allocator is named
 instead (FN-19), and the callee's signature decides which comptime type-parameters a call writes
@@ -917,3 +919,60 @@ refuses:
 
 **Not settled here.** spec#175 items 1 (readings that differ in an `out` by projection) and 3 (a
 callee with several allocator parameters), and the receiver call `recv.f(…)` (spec#176).
+
+### FN-20. Supplied defaults are evaluated after the written arguments, in parameter order — spec#290
+*spec: Functions §5.4, §8, §10 item 6*
+*provenance: refines FN-5 (defaults, named arguments, evaluation order), which left the order of a
+supplied default open.*
+
+**Context.** §5.1 supplies an omitted argument's default and §5.4 orders the written arguments;
+neither said when a supplied default runs relative to them. In a named call the two readings differ:
+with `f := fn(a : u64 = tick(), b : u64)`, `f(b = tick())` runs either `b`'s argument or `a`'s
+default first.
+
+**Decision (owner, 2027-01-01).** Every written argument is evaluated first, in the order written
+(FN-5); then the supplied defaults, in the declaration order of their parameters.
+
+**Why.** The written part keeps the order the reader sees, and a positional and a named call follow
+one rule (I1, I3). It gives one answer whatever order the named arguments are written in, and every
+written argument has its value before any default runs.
+
+**Real code under the decision.** The compiler's `lib/` and `src/` and `benchmarks/` declare no
+parameter default (compiler `67c31d660`), and its tests mostly use number literals, whose evaluation
+order cannot be observed.
+
+**Rejected.** *The default in its parameter's place* — with named arguments written in another order
+(`f(c = …, a = …)`, `b` omitted) it has no obvious place between them.
+
+**Not settled here.** The evaluation order of a struct literal's field expressions (spec#286).
+
+### FN-21. A default sees the earlier parameters, type-parameters included, and the declaring scope — spec#291
+*spec: Functions §5.1, §10 item 6; Declarations §5*
+*provenance: refines FN-5 (defaults) and FN-2 (scope), neither of which said what a default sees.*
+
+**Context.** §5.1 did not say which names a default expression sees: its own parameter, the other
+parameters, the type-parameters, or only the module's names.
+
+**Decision (owner, 2027-01-01).** A default is resolved where the function is declared. It sees the
+parameters declared before its own, comptime type-parameters included, and the names of the scope
+the function is declared in. It does not see its own parameter or a later one, so in
+`f := fn(a : u64, size0 : u64 = size0)` the default is the module's `size0`.
+
+**Why.** A default that depends on an earlier argument (`b : u64 = a + 1`, a length taken from a
+view) or on the type (`n : usize = size(T)`) is what a caller wants to omit, and what it depends on
+is visible in the signature (PRIN-3, PRIN-4). It is well-defined because FN-20 gives every written
+argument its value before any default runs and runs the defaults in parameter order: an earlier
+parameter always has its value, its own default included. Order-dependence among parameters is the
+rule local declarations already have (FN-2).
+
+**Real code under the decision.** No parameter default exists in the compiler's `lib/` and `src/` or
+in `benchmarks/` (compiler `67c31d660`), so the forms are weighed by use to come:
+```alatyr
+g := fn(a : u64, b : u64 = a + 1) -> u64 { a + b }            # g(4) is 9
+h := fn(T : type, v : T, n : usize = size(T)) -> usize { n }
+```
+
+**Rejected.**
+- *The type-parameters and the module's names only* — a default that depends on another argument
+  would need an overload or a computation in the body.
+- *The module's names only* — a generic function could not have a default that depends on its type.

@@ -49,6 +49,20 @@ several at once (see `CONTRIBUTING.md`).
 
 ## Unreleased
 
+**Normative — a supplied default is evaluated after the written arguments (Functions §5.4, §8, §10
+item 6; FN-20, FN-5; aspects-map).** A call evaluates its written arguments first, in the order
+written, then the defaults of the omitted parameters, in the parameters' declaration order: with
+`f := fn(a : u64 = tick(), b : u64)`, `f(b = tick())` runs the written `tick()` first. Rejected: the
+default in its parameter's place (spec#290; owner decision, 2027-01-01).
+
+**Normative — which names a parameter's default sees (Functions §5.1, §10 item 6; Declarations §5;
+FN-21, FN-5; aspects-map).** A default expression is resolved where the function is declared and
+sees the parameters declared before its own, comptime type-parameters included, and the names of the
+declaring scope; it sees neither its own parameter nor a later one. `b : u64 = a + 1` after
+`a` and `n : usize = size(T)` are valid, and `size0 : u64 = size0` names the module's `size0`.
+Rejected: no runtime parameter in scope; only the module's names (spec#291; owner decision,
+2027-01-01).
+
 ## 1.15.0 — 2026-12-08
 
 **Normative — a range's element type is the common type of its bounds (Control Flow §6, §12 item 5;
