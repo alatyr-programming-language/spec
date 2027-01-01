@@ -78,7 +78,8 @@ and **deferred (additive) growth**.
   positional arguments instead, FN-19; the callee's signature decides which comptime type-parameters a short call
   writes — one only the `->` result mentions is written in every call, one a runtime parameter's
   type mentions is inferred, and written only together with the allocator, by position, FN-17;
-  supplied defaults are evaluated after the written arguments, in parameter order, FN-20).
+  supplied defaults are evaluated after the written arguments, in parameter order, FN-20, and see the
+  parameters declared before their own, type-parameters included, and the declaring scope, FN-21).
 - `[x]` **7. Control flow.** Raw asm (labels/jumps) + structured (if/match/loop/while/for/
   break/return) in a single language (CF-1/FND-9); match exhaustive; safety via MEM-2/TYP-8; `for x in e`
   applies `iter` to `e` as a receiver with auto-ref, so it borrows an owning `e` (CF-11); `if e is P` /

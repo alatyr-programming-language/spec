@@ -243,7 +243,8 @@ Scope is **lexical and block-structured**, with module scopes nested along the m
 tree (below). The scopes are:
 
 - a **block** `{ … }`;
-- a **function** (its parameters and body);
+- a **function** (its parameters and body; which parameters a parameter's default sees is
+  Functions §5.1);
 - a **module / file** (§7.1);
 - a **comptime block** (Comptime §8.1).
 
