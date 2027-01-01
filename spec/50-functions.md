@@ -477,6 +477,18 @@ only which parameter each argument binds to, never **when** it is evaluated. The
 obtained explicitly, by binding arguments to temporaries in the desired order
 beforehand.
 
+A **supplied default** (§5.1) is evaluated **after every written argument**, whichever
+parameters those bind; several supplied defaults are evaluated in the **declaration order of
+their parameters** (FN-20).
+
+```
+mut N : u64 = 0
+tick := fn() -> u64 { N = N + 1 ; N }
+f := fn(a : u64 = tick(), b : u64) -> u64 { a * 10 + b }
+
+f(b = tick())     # 21: the written argument first (b = 1), then a's default (a = 2)
+```
+
 #### 5.5 Allocator elision — the ambient allocator (MEM-5)
 
 An **allocator parameter** is an `in` parameter (an unmarked parameter is `in`, §2.1) whose
@@ -897,7 +909,7 @@ C functions such as `printf`.
 - A **generic** function is **monomorphized** (Comptime §3.4): each comptime-argument
   set yields one concrete function; no comptime parameter survives to run time.
 - **Defaults** are supplied at the **call site** (the default expression is evaluated
-  there, §5.1); **named arguments** are reordered to positional at compile time
+  there, §5.1, after the written arguments, §5.4); **named arguments** are reordered to positional at compile time
   (§5.2).
 - No call introduces hidden control flow, allocation, or copies beyond the documented
   ABI lowering (§4; I3); `defer` runs on all normal exits (§3.5).
@@ -1024,7 +1036,7 @@ A conforming implementation MUST:
    reject an owning immediate `U` rather than copying or consuming it (§4; Type System
    §8.1; I1/I3);
 6. permit defaults only on `in` parameters (visible in the signature, evaluated at
-   the call site) and named arguments via the struct-construction `=` mechanism,
+   the call site after every written argument, in parameter order, §5.4; FN-20) and named arguments via the struct-construction `=` mechanism,
    rejecting an argument given both positionally and by name (§5); treat as an allocator
    parameter exactly an `in` parameter of type `ptr(mut X)` with `X` the protocol `alloc`, a
    comptime type-parameter `A : alloc` of the same function, or a concrete type that satisfies
